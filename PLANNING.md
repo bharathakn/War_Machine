@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| **Document** | Final Product Plan (Version 5) |
+| **Document** | Final Product Plan (Version 6) |
 | **Date** | 22 November 2026 |
 | **Status** | Planning complete. Nothing has been built yet. |
-| **Scope** | What the website does, how it behaves, how it looks, and the rules it must follow. Technology choices are covered separately in the Technical Plan (next step). |
-| **Earlier versions** | `archive/` folder (Version 1 with review comments, Version 4, and the change pages for Versions 3 and 4) |
+| **Scope** | What the website does, how it behaves, how it looks, and the rules it must follow. Technology choices are covered separately in the [Technical Plan](docs/technical/README.md). |
+| **Earlier versions** | `archive/` folder (Version 1 with review comments, Versions 4 and 5, and the change pages for Versions 3 and 4) |
 
 ---
 
@@ -125,6 +125,7 @@ One trusted record where every contribution, transfer, investment, loan, repayme
 | Connect to banks or brokers automatically (for now) | May come later; manual entry and statement checks for now. |
 | Phone/SMS verification or sign-in | Costs money. |
 | Paid services of any kind | Golden Rule 12. |
+| App-store apps (for now) | Stores charge fees. War Machine is an installable website instead. |
 | Give financial, tax or legal advice | Out of scope. |
 
 ---
@@ -169,6 +170,8 @@ After the first sign-in, a short **"About you"** screen must be completed before
 | Username | Yes, unique | E.g., `@partner_a`. Can be changed later if the new one is free. |
 | Email | Yes, verified | Verified by a link. Filled in automatically for Google sign-in. |
 | Phone number | Yes | Not verified. No "verified" or "not verified" label is ever shown. It is simply a contact detail. |
+| Main currency | Yes | For the personal space. ₹ is preselected. |
+| Age, privacy policy, terms | Yes | Confirm 18 or over and accept both documents. |
 
 Everything else is optional and can be added later.
 
@@ -178,7 +181,7 @@ Opened by tapping the **profile photo** (top of every screen) or the **Me** tab.
 | Part | Contents |
 |---|---|
 | **About me** | Photo (uploaded and automatically shrunk, or a generated initials avatar), full name, username, email, phone, city, short bio. |
-| **Privacy** | A setting for each detail: **Everyone** / **My connections** (people I share a partnership, loan or deal with) / **Only me**. Name, username and photo are always visible so invitations work. Defaults: email and phone = My connections; city and bio = Everyone. |
+| **Privacy** | A setting for each detail: **Everyone** / **My connections** (people I share a partnership, loan or deal with) / **Only me**. Name, username and photo are always visible so invitations work. A separate **Public profile** switch (off by default) allows being found by name. Defaults: email and phone = My connections; city and bio = Everyone. |
 | **Payment details** | Saved UPI IDs and QR codes, used on loans. |
 | **Security** | Change password, linked sign-in methods, devices where the account is signed in, sign out everywhere, delete account. |
 | **Preferences** | Light/dark mode (default: follow the phone), number format, notification choices, default interest rate for new loans. |
@@ -190,12 +193,12 @@ Opened by tapping the **profile photo** (top of every screen) or the **Me** tab.
 ### 5.4 Finding people
 When inviting someone, a user can find them by:
 - **Username** (`@username`)
-- **Exact phone number or email**: the full value must be typed, so people can't be browsed
-- **Name**: finds only people whose profiles are visible to Everyone
+- **Exact phone number or email**: the full value must be typed, so people can't be browsed. A detail set to Only me can't be used to find someone. Because phone numbers aren't verified, the inviter confirms the username
+- **Name**: finds only people who switched on **Public profile** (off by default)
 - **Invite link or QR code**, shared outside the website
 
 ### 5.5 Deleting an account
-- Personal sections and personal data are removed.
+- Personal sections and personal data are removed after a 14-day grace period. This is the one exception to Golden Rule 7. Encrypted backups expire within 12 weeks.
 - Records shared with others (partnership entries, loans) **stay** for the other people involved, because those records are theirs too. The deleted person's name stays on them so history still makes sense.
 - An admin cannot delete their account while they are the **only** admin of a partnership; they must first make someone else an admin.
 
@@ -225,9 +228,11 @@ One person can hold different roles in different places.
 | Invite borrowers and co-investors | ✓ | ✓ | — |
 | Propose corrections | ✓ | ✓ | — |
 | Approve "all members" actions | ✓ | ✓ | — |
-| Add/remove members, change roles | ✓ | — | — |
+| Add/remove members, change roles (see note) | ✓ | — | — |
 | Change partnership settings | ✓ | — | — |
 | Approve on behalf of a non-responding member (after waiting period) | ✓ | — | — |
+
+**Note:** a member who still has a stake (money, profit, dues or loans they manage) **cannot be removed or made a viewer** until the leaving-and-settlement feature exists.
 
 ---
 
@@ -260,6 +265,7 @@ One person can hold different roles in different places.
 1. Find the person (Section 5.4) or create an invite link/QR.
 2. The invitation states the role offered (member, viewer, borrower, co-investor).
 3. The invitee signs up if needed and **accepts**. Only then is the link active.
+4. An open link or QR works once, expires in 7 days, and needs the **inviter to confirm** who opened it.
 
 ### 7.5 Privacy between people
 - Members and viewers see everything in their partnership.
@@ -441,6 +447,7 @@ Personal (not in P1): each partner's own crypto app, e.g., "Crypto — Exchange 
 ### 11.4 Real accounts vs. purposes
 - A **real account** is where money sits (Bank 1, Broker 1, silver).
 - A **purpose** is a label on money in a real account ("IPO reserve", "free to use").
+- A purpose can never go below zero.
 - Changing a purpose is not income. The dashboard shows targets and shortfalls, e.g., *"IPO reserve — target ₹15,000, now ₹6,000 (₹9,000 lent to Borrower D on 3 Nov)."*
 
 ### 11.5 Categories always kept apart
@@ -468,14 +475,14 @@ To keep things easy, individual shares, funds or coins are **not** tracked. For 
 | Record | Description |
 |---|---|
 | **Deposit** | Money into the app, from which account |
-| **Withdrawal** | Money out of the app, to which account |
+| **Withdrawal** | Money out of the app, to which account, and how much of it was money put in vs. profit or loss |
 | **Current value** | Total value shown in the app, with the date, updated whenever the user likes |
 | **Charges** (optional) | Fees deducted |
 | **Foreign currency** (optional) | Amounts in both currencies and the exchange rate |
 
 **Profit = current value + total withdrawn − total deposited.**
 - Profit already withdrawn = **realised**. Profit still inside = **unrealised**.
-- Values always show their date ("as of 12 Nov").
+- Values always show their date ("as of 12 Nov"). Money moved after that date is added to or subtracted from the value, which is then shown as an estimate.
 - Physical assets work the same way, plus quantity (e.g., grams) and who physically holds them.
 
 ---
@@ -609,7 +616,7 @@ Groups split profit whenever they meet. There are no fixed dates.
 | **Equal** | Everyone gets the same share. | Equal money and effort. |
 | **By total contribution** | Your money ÷ everyone's money, on the split date. | Money was added at about the same time. |
 | **By time and amount** | Money that stayed in longer earns more. | Money was added at very different times. |
-| **By units** (like a mutual fund) | Each contribution "buys units" at the pool's value that day; your share = your units ÷ all units. | Frequent additions and withdrawals; the fairest. |
+| **By units** (like a mutual fund) | Each contribution "buys units" at the pool's value that day; your profit = what your units are worth now − your capital. So nobody gets profit earned before they joined. | Frequent additions and withdrawals; the fairest. |
 | **Custom %** | Members type the agreed percentages. | Special arrangements. |
 
 4. **Preview**: the calculation for each member, shown step by step.
@@ -617,7 +624,7 @@ Groups split profit whenever they meet. There are no fixed dates.
 6. **Record**: profit is allocated to each member's capital; each member then chooses to withdraw it or leave it in.
 7. **Lock**: the period is locked.
 
-The partnership can save a preferred method.
+The partnership can save a preferred method. Profit already shared is never shared again, even if an earlier split included unrealised profit.
 
 **Pool value for the units method:** it uses the latest recorded values. When a contribution or withdrawal is recorded, the user is asked to update any app values older than 7 days first. They can skip this, and the date of each value used is shown.
 
@@ -633,7 +640,9 @@ The partnership can save a preferred method.
 | Normal entries (transfers, loans, payments, charges, value updates) | The member who entered it. Others are notified and can acknowledge or raise an issue. |
 | Borrower-reported payment | The lender |
 | Declaring a default | The lending partner (others notified) |
-| Changing contributions or withdrawals | All members |
+| A new contribution | The member who entered it. It counts at once and shows "Not yet acknowledged" until the others acknowledge it. A disputed contribution blocks a profit split from finishing. |
+| Reducing or correcting a contribution | All members |
+| Any withdrawal | All members |
 | Profit splits and payouts | All members |
 | Changes to a locked period | All members |
 | Starting contribution totals | All members |
@@ -646,6 +655,7 @@ The partnership can save a preferred method.
 1. The member is sent reminders.
 2. After a waiting period set by the partnership (**default 7 days**), an **admin can approve on their behalf**.
 3. This is recorded clearly as *"Approved by [admin] after no response from [member]"*, and the member is notified.
+4. The waiting period is at least 3 days. A decline can never be overridden. Nobody can use this for their own missing vote.
 
 ### 18.3 Correcting someone else's entry
 1. Any member can **propose a correction** with a reason.
@@ -682,10 +692,12 @@ New accounts are empty. A guided setup helps the user:
 - Enter each account, section, loan and member contribution as it stood on that date.
 - Mark each figure **Verified** (checked against a statement) or **Estimated**. Estimated figures carry a warning until verified.
 - Starting contribution totals need all members' approval.
+- Any gap between starting money and starting contributions is shown as "Unexplained difference at start". All members classify it before the first profit split.
 
 ### 20.3 Importing old spreadsheets
 - Upload, match the columns, and import as **"imported — unverified"**.
 - Mark each item **Verified**, **Estimated**, **Disputed** or **Missing**.
+- Rows before the start date are **history only** and never count in balances, so nothing is counted twice. Rows from the start date on become drafts.
 - From the start date on, everything is recorded in War Machine.
 
 ---
@@ -718,13 +730,13 @@ Each issue has an owner, a status and a resolution note. The dashboard always sh
 |---|---|
 | **In the website** | Bell icon with a list |
 | **Email** | Important events |
-| **Phone push** | Pop-up alerts in the phone browser (later the app) |
+| **Phone push** | Pop-up alerts from the installable website. On iPhone it must be added to the Home Screen first |
 
 Each person chooses which events go to which channel. No WhatsApp/SMS (costs money).
 
 **Events:** invitations, drafts to confirm, approvals needed, payments reported, corrections proposed, loans due or overdue, profit splits, admin decisions.
 
-**Loan reminders** (if switched on for a loan): to linked borrowers a few days before each due date and again when overdue.
+**Loan reminders** (if switched on for a loan): to linked borrowers a few days before each due date and again when overdue. Reminders go out once a day, so timing can vary by about an hour.
 
 ---
 
@@ -746,6 +758,7 @@ Each person chooses which events go to which channel. No WhatsApp/SMS (costs mon
 - Uses existing sections and accounts and asks before creating new ones.
 - Follows the approval rules in Section 18.
 - Answers questions from recorded data only (*"How much does Borrower D owe?"*) and says when data is incomplete.
+- Asks for each user's consent first, because messages are processed by an outside AI service in the United States. Known names are replaced before sending.
 - Runs on a **free AI service** with a **daily message limit per user**. The remaining messages are shown; when the limit is reached, the assistant points to the forms.
 
 ### 23.3 Forms always work
@@ -778,7 +791,7 @@ The website will be updated and redesigned many times. **User data must never be
 - **The operator (website owner):**
   - can access stored data only through **server and database tools**
   - normal website sign-in, including the owner's own Google account, gives **no** special access
-  - access is limited to the owner, done through secure tools, and **every access is logged**
+  - access is limited to the owner and done only through operator tools, which **log every access**. A database owner could technically bypass that log, so the privacy policy must not claim otherwise
 - **Honesty rule:**
   - The privacy policy must truthfully say that the operator can access stored data, and why: running the service, backups, fixing problems, legal requests.
   - The website must never claim the operator *cannot* see data.
@@ -799,7 +812,10 @@ The whole platform runs on **free services**. What this means in practice:
 | Push notifications | Browser push (free). |
 | AI assistant | Free AI service with a daily per-user limit. |
 | Photos | Shrunk automatically to save free storage. |
-| Hosting, database, backups | Free tiers. |
+| Website hosting | Vercel free plan. |
+| Database and files | Neon free plan. |
+| Backups | Encrypted, on GitHub's free plan. |
+| Phone app | Installable website. No store fees. |
 
 **Caution for the Technical Plan:** free services have limits on storage, emails per day, AI messages and traffic. The Technical Plan must choose services whose free limits fit the expected use, **will not delete data when a limit is reached**, and can be moved away from later without losing data.
 
@@ -828,7 +844,7 @@ The whole platform runs on **free services**. What this means in practice:
 | **3 — Dashboards and Setup Tools** | My Home, partnership dashboard, Holdings tab, borrower tabs · guided setup, starting balances, spreadsheet import, verification labels · checking against statements, issues list · Profit Split wizard | The original two partners can stop using spreadsheets. |
 | **4 — AI Assistant** | Chat recording with questions, drafts and confirmation · answering questions · daily limits | Common entries can be recorded by chat without corrections. |
 | **5 — Agreements and Borrower Features** | Digital agreements with email-code acceptance · borrower acknowledgements and balance confirmations · moving personal sections into partnerships | A borrower can accept an agreement and confirm payments in the app. |
-| **6 — Public Launch and App** | Public sign-up · privacy policy and terms · mobile app · automatic value updates and statement imports | Strangers can sign up and use War Machine without help. |
+| **6 — Public Launch and App** | Public sign-up · privacy policy and terms · installable app (PWA) · automatic value updates and statement imports | Strangers can sign up and use War Machine without help. |
 
 ## 29. After Launch
 Done by **users**, not builders:
@@ -863,7 +879,7 @@ Done by **users**, not builders:
 9. **Charge.** Partner B pays a ₹300 maintenance charge personally and chooses "partnership owes it back".
 10. **Profit split (June).**
     - Realised profit only, "By units" method.
-    - The preview shows each partner's share. Partner B approves; Partner A doesn't respond, so after 7 days the admin approves on their behalf, and this is recorded.
+    - The preview shows each partner's share. Partner A, the admin, approves; Partner B doesn't respond, so after 7 days Partner A approves on Partner B's behalf, and this is recorded.
     - Profit is allocated and the period is locked.
 11. **Loan closes.** Borrower D repays ₹9,000 principal but skips the last month's interest. Partner B closes the loan anyway. Only the interest actually received counts.
 
@@ -913,6 +929,10 @@ Every step appears on the timeline, every total can be traced, and both partners
 | 36 | Cost | Zero running cost; free services only. |
 | 37 | Public access | Public sign-up once live. |
 | 38 | Leaving a partnership | To be planned later. |
+| 39 | Hosting | Vercel and Neon. Render is only a standby for the website. |
+| 40 | New contributions | Count at once; acknowledged or disputed by others; a dispute blocks a split. |
+| 41 | Removing members | Blocked while the member has a stake. |
+| 42 | Mobile app | Installable website (PWA); no paid app stores. |
 
 ---
 
@@ -954,8 +974,9 @@ Every step appears on the timeline, every total can be traced, and both partners
 | 2 | 21 Nov 2026 | Made universal; user-created sections; simpler investment tracking; flexible loans; profit-split wizard; data safety. |
 | 3 | 21 Nov 2026 | Empty partnerships; flexible joint deals; loan styles and interest formats; roles; sign-in; notifications; operator access. |
 | 4 | 22 Nov 2026 | Profiles and privacy; finding people; zero-cost rule; design decisions. |
-| **5** | **22 Nov 2026** | **Final consolidated plan.** Restructured into one report. Added: non-goals, permission table, website map, non-response rule, corrections rule, units valuation rule, last-admin rule, worked example, decision register. |
+| 5 | 22 Nov 2026 | Final consolidated plan. Restructured into one report. Added: non-goals, permission table, website map, non-response rule, corrections rule, units valuation rule, last-admin rule, worked example, decision register. |
+| **6** | **22 Nov 2026** | **Updates from technical planning.** Four owner decisions (39–42). Fixed the units profit formula and the approval in the worked example. Closed gaps: invite confirmation, double counting on import, starting difference, withdrawal profit, operator-log wording. Details in `docs/technical/01-decisions.md`. |
 
 ---
 
-*End of the Final Product Plan. Next step: the Technical Plan.*
+*End of the Final Product Plan. The Technical Plan is in `docs/technical/`. Next step: the build-phase plan.*
