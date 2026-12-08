@@ -1,0 +1,9 @@
+{
+  "$schema":"https://openapi.vercel.sh/vercel.json",
+  "regions":["sin1"],
+  "git":{"deploymentEnabled":{"main":false}},
+  "crons":[
+    {"path":"/api/jobs/morning","schedule":"30 3 * * *"},
+    {"path":"/api/jobs/sweep","schedule":"30 11 * * *"}
+  ]
+}

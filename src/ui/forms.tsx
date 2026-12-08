@@ -1,0 +1,8 @@
+"use client";
+import {useState} from "react";
+import {api} from "./http";
+export function SubmitForm({submit,children,button="Save",after}:{submit:(data:Record<string,string>)=>Promise<unknown>,children:React.ReactNode,button?:string,after?:()=>void}){
+ const [busy,setBusy]=useState(false),[msg,setMsg]=useState("");
+ return <form onSubmit={async e=>{e.preventDefault();if(busy)return;const form=e.currentTarget;const data=Object.fromEntries(new FormData(form)) as Record<string,string>;setBusy(true);setMsg("");try{await submit(data);setMsg("Saved.");after?.();}catch(e){setMsg((e as Error).message);}finally{setBusy(false);}}}>{children}<div><button className="primary" disabled={busy}>{busy?"Working…":button}</button></div><div role="status" className="alert">{msg}</div></form>;
+}
+export function Onboard({done}:{done:()=>void}){return <section className="authcard"><h1>About you</h1><SubmitForm submit={d=>api("onboarding",{...d,accept:d.accept==="on"})} after={done} button="Create my personal book"><label>Full name<input name="name" minLength={2} required/></label><label>Username<input name="username" pattern="[a-z0-9_]{3,30}" required/></label><label>Phone number<input name="phone" type="tel" required/></label><label>Currency<select name="currency">{["INR","USD","EUR","GBP","AED","SGD","CAD","AUD","JPY"].map(c=><option key={c}>{c}</option>)}</select></label><label>Time zone<input name="timeZone" defaultValue={"Asia/Kolkata"} required/></label><label className="check"><input name="accept" type="checkbox" required/><span>I am 18 or older and accept the <a href="/terms" target="_blank" rel="noreferrer">terms</a> and <a href="/privacy" target="_blank" rel="noreferrer">privacy notice</a>.</span></label></SubmitForm></section>}
