@@ -17,7 +17,10 @@
     "local:init": "node scripts/local.mjs init",
     "local:start": "node scripts/local.mjs start",
     "test:recovery": "node tests/database/recovery.mjs",
-    "check:staging": "node scripts/staging-check.mjs"
+    "check:staging": "node scripts/staging-check.mjs",
+    "local:preview": "node scripts/local.mjs preview",
+    "local:mail": "node scripts/local.mjs mail",
+    "local:demo": "node scripts/local-demo.mjs"
   },
   "dependencies": {
     "next": "16.4.6",

@@ -10,6 +10,12 @@ export async function sharedAction(db:Connection,user:string,path:string[],body:
   const p=z.strictObject({paidOn:z.iso.date(),amountMinor:minor,principalMinor:minor.optional(),interestMinor:minor.optional(),note:z.string().max(500).optional(),proofId:z.uuid().optional()}).parse(body);
   return (await db.query("select app.report_payment($1,$2,$3,$4,$5,$6,$7,$8) id",[crypto.randomUUID(),id,p.paidOn,p.amountMinor,p.principalMinor,p.interestMinor,p.proofId,p.note])).rows[0];
  }
+ if(area==="shared-loans"&&action==="withdraw-report"){
+  const p=z.strictObject({report:z.uuid()}).parse(body);
+  const {rows:[borrowed]}=await db.query("select j->'reports' as reports from app.my_borrowed_loans() j where j->>'id'=$1",[id]);
+  if(!borrowed?.reports.some((r:{id:string;status:string})=>r.id===p.report&&r.status==="pending"))throw new HttpError(409,"REPORT_UNAVAILABLE");
+  await db.query("select app.withdraw_report($1)",[p.report]);return {saved:true};
+ }
  if(area==="shared-loans"&&action==="respond"){
   const p=z.strictObject({kind:z.enum(["acknowledged","disputed","balance_confirmed"]),eventId:z.uuid().optional(),balanceMinor:minor.optional(),note:z.string().max(500).optional()}).parse(body);
   await db.query("select app.respond_to_loan($1,$2,$3,$4,$5)",[id,p.eventId,p.kind,p.balanceMinor,p.note]);return {saved:true};

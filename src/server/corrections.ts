@@ -26,9 +26,9 @@ export async function correctionRecipe(db:Connection,book:string,type:string,p:P
  const original=await correctable(db,book,p.entry);
  if(original.occurred_on!==p.occurredOn||original.replaced||original.reversed!==(type==="entry.restore"))throw new HttpError(409,"ENTRY_ALREADY_CHANGED");
  if(p.note.trim().length<3)throw new HttpError(422,"REASON_REQUIRED");
- const {rows}=await db.query("select account,amount_minor,section_id,purpose_id,member_id,value_delta from app.entry_lines where entry_id=$1 order by line_no",[p.entry]);
+ const {rows}=await db.query("select account,amount_minor,section_id,purpose_id,member_id,value_delta,quantity from app.entry_lines where entry_id=$1 order by line_no",[p.entry]);
  const lines=rows.map(l=>Object.fromEntries(Object.entries(l).filter(([,v])=>v!==null))) as Line[];
- const inverse=lines.map(l=>({...l,amount_minor:String(-BigInt(l.amount_minor)),...(l.value_delta===undefined?{}:{value_delta:String(-BigInt(l.value_delta))})}));
+ const inverse=lines.map(l=>({...l,amount_minor:String(-BigInt(l.amount_minor)),...(l.quantity?{quantity:l.quantity.startsWith("-")?l.quantity.slice(1):"-"+l.quantity}:{}),...(l.value_delta===undefined?{}:{value_delta:String(-BigInt(l.value_delta))})}));
  const sensitive=lines.some(l=>l.account.startsWith("capital")||["prior_profit","opening_difference"].includes(l.account));
  const approval=sensitive?"contribution_change":undefined;
  if(type==="entry.restore")return {kind:original.kind,lines,approval};
@@ -36,5 +36,7 @@ export async function correctionRecipe(db:Connection,book:string,type:string,p:P
  if(!original.payload.amountMinor)throw new HttpError(422,"AMOUNT_CANNOT_BE_AMENDED");
  const payload=parsePayload(original.type,{...original.payload,amountMinor:p.amountMinor});
  const replacement=derive(original.type,payload,p.entry);
+ const units=lines.find(l=>l.quantity)?.quantity;
+ if(units)for(const line of replacement.lines)if(line.account==="asset_cost")line.quantity=units;
  return {kind:"reversal",lines:inverse,approval,second:{kind:replacement.kind,lines:replacement.lines}};
 }

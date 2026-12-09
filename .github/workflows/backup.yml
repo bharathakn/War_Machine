@@ -37,8 +37,15 @@ jobs:
           PGPASSWORD: runner-only-restore
           PGDATABASE: rehearsal
         run: psql -v ON_ERROR_STOP=1 -v app_password=local-app -v auth_password=local-auth -v jobs_password=local-jobs -f db/bootstrap/00_roles.sql
+      - name: Find the verified baseline
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          BACKUP_REPOSITORY: ${{ vars.BACKUP_REPOSITORY }}
+          WM_BACKUP_BASE_INDEX: ${{ runner.temp }}/baseline/weekly-index.sealed
+        run: node scripts/backup/weekly-index.mjs
       - name: Restore, compare and encrypt
         env:
+          WM_BACKUP_BASE_INDEX: ${{ runner.temp }}/baseline/weekly-index.sealed
           OWNER_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
           WM_RESTORE_DATABASE_URL: postgres://postgres:runner-only-restore@127.0.0.1:5432/rehearsal
           WM_PG_CLIENT_IMAGE: postgres:18

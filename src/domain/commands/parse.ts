@@ -13,6 +13,7 @@ export function parsePayload(type:string, raw:unknown):Payload {
     else if(kind==="money" || kind==="zeroMoney") validator=z.string().regex(/^(0|[1-9][0-9]{0,15})$/).refine(s=>BigInt(s)<=1000000000000000n && (kind==="zeroMoney" || s!=="0"));
     else if(kind==="months") validator=z.string().regex(/^[1-9][0-9]{0,2}$/).refine(s=>Number(s)<=600);
     else if(kind==="percent") validator=z.string().regex(/^(0|[1-9]\d{0,6})$/).refine(s=>Number(s)<=1000000);
+    else if(kind==="physicalQuantity")validator=z.string().regex(/^(?:0|[1-9]\d{0,15})(?:\.\d{1,8})?$/).refine(v=>/[1-9]/.test(v));
     else if(kind==="quantity")validator=z.string().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,4})?$/).refine(v=>Number(v)>0);
     else if(kind==="funding"||kind==="dealFunding") validator=z.string().min(2).max(6000);
     else if(kind==="weights") validator=z.string().max(800).regex(/^\d+(,\d+)*$/);

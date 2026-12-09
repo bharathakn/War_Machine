@@ -30,7 +30,13 @@ try{
  await until(()=>fetch(origin+"/api/health").then(r=>r.ok).catch(()=>false));
  browser=await chromium.launch({executablePath:process.env.WM_TEST_CHROME||undefined,headless:true});
  const response=async(context,path,method="GET",data)=>{
-  const res=await context.request.fetch(origin+path,{method,data,headers:{Origin:origin}});
+  const send=()=>context.request.fetch(origin+path,{method,data,headers:{Origin:origin}});
+  let res=await send();
+  if(res.status()===429 && path.startsWith("/api/v1/") && method!=="GET"){
+   // Exercise the production rate limit even when one browser runs a whole month of activity at once.
+   await new Promise(resolve=>setTimeout(resolve,61000));
+   res=await send();
+  }
   const text=await res.text();return {status:res.status(),data:JSON.parse(text)};
  };
  async function ok(context,path,method="GET",data){
@@ -66,7 +72,7 @@ try{
  assert.equal((await response(C.context,base+"/workspace")).status,404);
  const inv=await ok(A.context,base+"/invitations","POST",{kind:"member",email:"partner_b@example.test"});
  await ok(B.context,"/api/v1/invitations/accept","POST",{id:inv.id});
- const day=new Date().toISOString().slice(0,10);
+ const day=(await database.query("select app.book_today($1)::text as day",[book])).rows[0].day;
  await ok(A.context,base,"PATCH",{startDate:day});
  const bank=await ok(A.context,base+"/sections","POST",{name:"Bank 1",type:"bank"});
  const data=await ok(A.context,base+"/workspace");
@@ -96,12 +102,18 @@ try{
  assert.equal((await response(C.context,base+"/export?format=csv")).status,404);
  const loans=await ok(A.context,base+"/sections","POST",{name:"Loans",type:"loans"});
  const borrower=await ok(A.context,base+"/parties","POST",{name:"Borrower C"});
- const loan=await draft("loan.give",{bank:bank.id,loansSection:loans.id,borrower:borrower.id,member:data.book.member_id,amountMinor:"120000",basis:"none",style:"free_form",agreement:"yes"});
+ const method=await ok(A.context,"/api/v1/me/payment-methods","POST",{label:"Test method",upiId:"synthetic@demo"});
+ assert.equal((await ok(B.context,"/api/v1/me/payment-methods")).length,0);
+ const loan=await draft("loan.give",{bank:bank.id,loansSection:loans.id,borrower:borrower.id,member:data.book.member_id,amountMinor:"120000",basis:"none",style:"free_form",agreement:"yes",paymentMethod:method.id});
  assert.equal((await confirm(A.context,loan)).status,"posted");
  const invite=await ok(A.context,base+"/invitations","POST",{kind:"borrower",partyId:borrower.id,email:"outsider@example.test"});
  await ok(C.context,"/api/v1/invitations/accept","POST",{id:invite.id});
  const {shared}=await ok(C.context,"/api/v1/home");
  assert.equal(shared.length,1);assert.equal(shared[0].principal,"120000");assert.equal(shared[0].id,loan.id);
+ assert.equal(shared[0].payTo.upiId,"synthetic@demo");
+ assert.equal((await response(B.context,base+"/loans/"+loan.id+"/payment-details","POST",{method:null})).status,403);
+ const withdrawn=await ok(C.context,"/api/v1/shared-loans/"+loan.id+"/report","POST",{paidOn:day,amountMinor:"100"});
+ await ok(C.context,"/api/v1/shared-loans/"+loan.id+"/withdraw-report","POST",{report:withdrawn.id});
  const agreement=shared[0].agreements[0], offset=logs.length;
  await ok(C.context,"/api/v1/agreements/"+agreement.id+"/code","POST",{});
  const code=await until(()=>logs.slice(offset).match(/Your confirmation code is (\d{6})/)?.[1]);
@@ -112,7 +124,16 @@ try{
  const report=(await ok(A.context,base+"/workspace")).reports[0];
  const paid=await draft("loan.record_payment",{loan:loan.id,bank:bank.id,report:report.id,principalMinor:"10000",interestMinor:"0"});
  await confirm(A.context,paid); await confirm(A.context,paid);
- assert.equal((await ok(C.context,"/api/v1/home")).shared[0].reports[0].status,"confirmed");
+ const borrowerHistory=(await ok(C.context,"/api/v1/home")).shared[0];
+ assert.equal(borrowerHistory.reports.find(r=>r.id===report.id).status,"confirmed");
+ assert.equal(borrowerHistory.reports.find(r=>r.id===withdrawn.id).status,"withdrawn");
+ await ok(C.context,"/api/v1/shared-loans/"+loan.id+"/respond","POST",{kind:"acknowledged",eventId:borrowerHistory.events.find(e=>e.kind==="payment").id});
+ await C.page.goto(origin+"/workspace?tab=loans");
+ await C.page.getByText("P1 · ₹1,200.00",{exact:true}).click();
+ await C.page.getByText("Outstanding principal",{exact:true}).waitFor();
+ await C.page.getByText("UPI ID · synthetic@demo",{exact:true}).waitFor();
+ await C.page.getByRole("button",{name:"Confirm shown balance",exact:true}).click();
+ await C.page.getByText("You confirmed this balance.",{exact:true}).waitFor();
  assert.equal((await ok(A.context,base+"/workspace")).totals.lent_out,"110000");
  const file={name:"records.csv",mimeType:"text/csv",buffer:Buffer.from("date,description,amount\n2020-01-01,Old money,500\n"+day+",Cash interest,15.75\n"+day+",Cash interest,15.75")};
  const mapping=JSON.stringify({sheet:0,header:1,date:0,description:1,amount:2,dates:"ISO"});
@@ -215,8 +236,8 @@ try{
  const personalA=(await ok(A.context,"/api/v1/home")).books.find(b=>b.kind==="personal").id;
  const personalPath="/api/v1/books/"+personalA;
  await ok(A.context,personalPath,"PATCH",{startDate:day});
- const moveSource=await ok(A.context,personalPath+"/sections","POST",{name:"Private investment selected for transfer",type:"investment"});
- const openingAsset=await ok(A.context,personalPath+"/commands","POST",{id:crypto.randomUUID(),type:"setup.opening_asset",payload:{occurredOn:day,asset:moveSource.id,costMinor:"100000",valueMinor:"130000",verification:"verified"}});
+ const moveSource=await ok(A.context,personalPath+"/sections","POST",{name:"Private investment selected for transfer",type:"physical",unit:"grams",holder:"Demo custodian"});
+ const openingAsset=await ok(A.context,personalPath+"/commands","POST",{id:crypto.randomUUID(),type:"setup.opening_asset",payload:{occurredOn:day,asset:moveSource.id,costMinor:"100000",valueMinor:"130000",units:"20.12345678",verification:"verified"}});
  await ok(A.context,personalPath+"/commands/"+openingAsset.id+"/confirm","POST",{previewHash:openingAsset.preview_hash});
  const transfer=await ok(A.context,base+"/move-sections","POST",{id:crypto.randomUUID(),section:moveSource.id,direction:"into_partnership",occurredOn:day,amountMinor:"130000"});
  assert(!JSON.stringify(transfer.preview).includes(moveSource.id));
@@ -229,16 +250,43 @@ try{
  assert(!(await ok(A.context,personalPath+"/workspace")).sections.some(s=>s.id===moveSource.id));
  assert.equal((await ok(A.context,personalPath+"/workspace")).totals.realised,"30000");
  const dest=(await ok(A.context,base+"/holdings")).find(s=>s.name==="Private investment selected for transfer");
- assert.equal(dest.cost,"130000");assert.equal(dest.est_value,"130000");
+ assert.equal(dest.quantity,"20.12345678");assert.equal(dest.quantity_unit,"grams");assert.equal(dest.cost,"130000");assert.equal(dest.est_value,"130000");
  const back=await ok(A.context,base+"/move-sections","POST",{id:crypto.randomUUID(),section:dest.id,direction:"into_personal",occurredOn:day,amountMinor:"130000"});
  await voted(back);
  assert.equal((await ok(A.context,personalPath+"/holdings")).find(s=>s.name===dest.name).est_value,"130000");
+ const personalHolding=(await ok(A.context,personalPath+"/holdings")).find(s=>s.name===dest.name);
+ assert.equal(personalHolding.quantity,"20.12345678");
+ const receiver=await ok(A.context,personalPath+"/sections","POST",{name:"Personal bank",type:"bank"});
+ const withdrawUnits=units=>({id:crypto.randomUUID(),type:"asset.withdraw",payload:{occurredOn:day,bank:receiver.id,asset:personalHolding.id,amountMinor:"5000",principalMinor:"5000",units}});
+ assert.equal((await response(A.context,personalPath+"/commands","POST",withdrawUnits("20.12345679"))).status,422);
+ const partial=await ok(A.context,personalPath+"/commands","POST",withdrawUnits("0.12345678"));
+ const sold=await ok(A.context,personalPath+"/commands/"+partial.id+"/confirm","POST",{previewHash:partial.preview_hash});
+ assert.equal((await ok(A.context,personalPath+"/holdings")).find(s=>s.id===personalHolding.id).quantity,"20");
+ const archiveUnits=await ok(A.context,personalPath+"/commands","POST",{id:crypto.randomUUID(),type:"entry.archive",payload:{occurredOn:day,entry:sold.result.entryId,note:"Correct a quantity withdrawal"}});
+ await ok(A.context,personalPath+"/commands/"+archiveUnits.id+"/confirm","POST",{previewHash:archiveUnits.preview_hash});
+ assert.equal((await ok(A.context,personalPath+"/holdings")).find(s=>s.id===personalHolding.id).quantity,"20.12345678");
+ const beforeLoss=await ok(A.context,base+"/workspace");
+ await voted(await draft("loan.declare_default",{loan:fund.id,note:"Borrower default recorded"}));
+ assert.equal((await database.query("select * from app.integrity_problems()")).rowCount,0);
+ await voted(await draft("loan.record_recovery",{loan:fund.id,bank:bank.id,amountMinor:"25000"}));
+ const beforeReopen=await ok(A.context,base+"/workspace");
+ const reopening=await draft("loan.reopen",{loan:fund.id,note:"Reinstate unrecovered principal"});
+ assert.equal(reopening.preview.reopen.postings.length,3);
+ await voted(reopening);
+ const reopened=await ok(A.context,base+"/workspace");
+ assert.equal(reopened.loans.find(l=>l.id===fund.id).status,"active");
+ assert.equal(reopened.totals.bank,beforeReopen.totals.bank);
+ assert.equal(reopened.totals.held_for_others,beforeReopen.totals.held_for_others);
+ assert.equal(BigInt(reopened.totals.lent_out),BigInt(beforeLoss.totals.lent_out)-15000n);
+ assert.equal((await database.query("select * from app.integrity_problems()")).rowCount,0);
+ const excess=await response(A.context,base+"/commands","POST",{type:"loan.record_recovery",id:crypto.randomUUID(),payload:{loan:fund.id,bank:bank.id,occurredOn:day,amountMinor:"100"}});
+ assert.equal(excess.status,422);
  for(const job of ["morning","sweep"]){
   const r=await A.context.request.get(origin+"/api/jobs/"+job,{headers:{Authorization:"Bearer synthetic-scheduled-job-key"}});
   assert.equal(r.status(),200,job+" "+await r.text());
  }
  assert.equal((await A.context.request.get(origin+"/api/jobs/morning")).status(),401);
- console.log("Browser verification passed for private books, approvals, retries, mobile dashboard, CSV and XLSX exports, borrower-only sharing, agreement acceptance and lender review, duplicate imports, form posting, scheduled jobs, agreement PDF, co-funded loans, IPO settlement, all five splits, locked corrections, personal exports, shared-account privacy, opt-in drafts and closed signup.");
+ console.log("Browser verification passed for private books, approvals, retries, mobile dashboard, CSV and XLSX exports, borrower-only sharing, agreement acceptance and lender review, duplicate imports, form posting, scheduled jobs, agreement PDF, co-funded loans, IPO settlement, all five splits, locked corrections, personal exports, shared-account privacy, opt-in drafts, closed signup, round-trip section moves and reopening after a partial recovery.");
 } catch(error) {
  const diagnostic=logs.split("\n").filter(l=>!/https?:\/\/|token|password|secret|\[Local development email\]/i.test(l)).slice(-12);
  console.error(diagnostic.join("\n"));throw error;

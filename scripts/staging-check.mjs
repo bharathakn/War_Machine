@@ -12,6 +12,10 @@ async function check(name,action){
  try{await action();results.push({name,status:"passed"});}
  catch{results.push({name,status:"failed"});}
 }
+await check("Two-person access settings",async()=>{
+ const emails=new Set(required("SIGNUP_EMAILS").split(",").map(e=>e.trim().toLowerCase()).filter(Boolean));
+ if(process.env.SIGNUPS_OPEN!=="false"||emails.size!==2||[...emails].some(email=>!/^.+@[^@ ]+\.[^@ ]+$/.test(email)))throw new Error();
+});
 for(const [key,role] of [["DATABASE_URL","wm_app"],["AUTH_DATABASE_URL","wm_auth"],["JOBS_DATABASE_URL","wm_jobs"]]){
  await check(role,async()=>{
   const client=new pg.Client({connectionString:required(key),connectionTimeoutMillis:10000});

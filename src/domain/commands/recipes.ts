@@ -1,6 +1,6 @@
 import type {Payload} from "../../contracts/commands.ts";
-export type Line={account:string,amount_minor:string,section_id?:string,purpose_id?:string,member_id?:string,loan_id?:string,funder_id?:string,deal_id?:string,side_id?:string,round_id?:string,application_id?:string,value_delta?:string};
-export type Valuation={section_id:string,as_of:string,value_minor:string|null,supersedes_id?:string};
+export type Line={account:string,amount_minor:string,quantity?:string,section_id?:string,purpose_id?:string,member_id?:string,loan_id?:string,funder_id?:string,deal_id?:string,side_id?:string,round_id?:string,application_id?:string,value_delta?:string};
+export type Valuation={section_id:string,as_of:string,value_minor:string|null,quantity?:string,supersedes_id?:string};
 export type Recipe={kind:string,lines:Line[],values?:Valuation[],approval?:string};
 export function derive(type:string,p:Payload,commandId:string,outstanding=0n):Recipe {
   const amount=BigInt(p.amountMinor??0);

@@ -35,7 +35,7 @@ async function calculate(db:Connection,shared:string,p:Request,destination:strin
  const into=p.direction==="into_partnership";
  const from=into?personal:partnership,to=into?partnership:personal;
  for(const b of [from,to])if(!b.start_date||p.occurredOn<b.start_date||p.occurredOn>b.today)throw new HttpError(422,"DATE_OUTSIDE_BOOK");
- const {rows:[s]}=await db.query(`select id,name,type,currency from app.sections where id=$1 and book_id=$2 and archived_at is null
+ const {rows:[s]}=await db.query(`select id,name,type,currency,quantity_unit from app.sections where id=$1 and book_id=$2 and archived_at is null
  and coalesce(operator_member_id=app.my_member_id(book_id),created_by=app.current_user_id())
  and type in ('investment','physical','other','hold','bank')`,[p.section,from.id]);
  if(!s)throw new HttpError(404,"SOURCE_SECTION_UNAVAILABLE");
@@ -55,12 +55,13 @@ async function calculate(db:Connection,shared:string,p:Request,destination:strin
   if(balances.length!==1||BigInt(balances[0].balance)!==value)throw new HttpError(422,"USE_FULL_SECTION_BALANCE");
  }
  const line=(account:string,amount:bigint,dims:Partial<Line>):Effect=>({kind:"section_move",occurred_on:p.occurredOn,account,amount_minor:String(amount),...dims});
+ const quantity=s.type==="physical"?(await db.query("select trim_scale(sum(quantity))::text total from app.entry_lines where section_id=$1",[s.id])).rows[0].total:null;
  const owned=account==="asset_cost";
- const out=[line("capital_withdrawal",value,{member_id:from.member}),line(account,-cost,{section_id:s.id,...(owned?{value_delta:String(-current)}:{})})];
+ const out=[line("capital_withdrawal",value,{member_id:from.member}),line(account,-cost,{section_id:s.id,...(quantity&&quantity!=="0"?{quantity:"-"+quantity}:{}),...(owned?{value_delta:String(-current)}:{})})];
  if(owned&&cost!==value)out.push(line("investment_gain",cost-value,{section_id:s.id}));
- const incoming=[line(account,value,{section_id:destination,...(owned?{value_delta:String(value)}:{})}),line("capital_contribution",-value,{member_id:to.member})];
- const build=(inbound:boolean):MovePreview=>({title:"Move "+s.name+(into?" into the partnership":" into the personal book"),details:{name:s.name,occurredOn:p.occurredOn,direction:p.direction,amountMinor:p.amountMinor},effects:(inbound?incoming:out).filter(l=>BigInt(l.amount_minor)!==0n||BigInt(l.value_delta??0)!==0n),values:[],after:[],approval:"section_move",locked:!!(inbound?to:from).locked&&p.occurredOn<=(inbound?to:from).locked});
- return {personal,partnership,type:s.type,sharedPreview:build(into),personalPreview:build(!into)};
+ const incoming=[line(account,value,{section_id:destination,...(quantity&&quantity!=="0"?{quantity}:{}),...(owned?{value_delta:String(value)}:{})}),line("capital_contribution",-value,{member_id:to.member})];
+ const build=(inbound:boolean):MovePreview=>({title:"Move "+s.name+(into?" into the partnership":" into the personal book"),details:{name:s.name,occurredOn:p.occurredOn,direction:p.direction,amountMinor:p.amountMinor,...(s.quantity_unit?{unit:s.quantity_unit}:{})},effects:(inbound?incoming:out).filter(l=>BigInt(l.amount_minor)!==0n||BigInt(l.value_delta??0)!==0n),values:[],after:[],approval:"section_move",locked:!!(inbound?to:from).locked&&p.occurredOn<=(inbound?to:from).locked});
+ return {personal,partnership,type:s.type,unit:s.quantity_unit,sharedPreview:build(into),personalPreview:build(!into)};
 }
 const selectCommand="select id,book_id,status,actor_id,preview_hash,preview,payload,result from app.commands";
 async function pair(db:Connection,shared:string,id:string){
@@ -109,11 +110,11 @@ export async function confirmMove(db:Connection,shared:string,id:string,hash:str
  if(a?.status!=="approved")throw new HttpError(409,"APPROVAL_REQUIRED");
  const personalApproval=await approve(db,own);
  if(personalApproval.status!=="approved")throw new HttpError(409,"APPROVAL_REQUIRED");
- await db.query("insert into app.sections(id,book_id,name,type,currency) values($1,$2,$3,$4,$5)",[dst.payload.section,dst.book_id,d.name,dst.payload.type,calc.partnership.currency]);
+ await db.query("insert into app.sections(id,book_id,name,type,currency,quantity_unit) values($1,$2,$3,$4,$5,$6)",[dst.payload.section,dst.book_id,d.name,dst.payload.type,calc.partnership.currency,calc.unit]);
  let entryId="";
  for(const c of [src,dst]){
   const {rows:[e]}=await db.query("insert into app.entries(book_id,kind,occurred_on,amount_minor,command_id,approval_id,note,link_id) values($1,'section_move',$2,$3,$4,$5,$6,$7) returning id",[c.book_id,d.occurredOn,d.amountMinor,c.id,c.id===id?a.id:personalApproval.approval_id,c.preview.title,id]);
-  for(const [i,l] of c.preview.effects.entries())await db.query("insert into app.entry_lines(book_id,entry_id,line_no,account,amount_minor,section_id,member_id,value_delta) values($1,$2,$3,$4,$5,$6,$7,$8)",[c.book_id,e.id,i+1,l.account,l.amount_minor,l.section_id,l.member_id,l.value_delta]);
+  for(const [i,l] of c.preview.effects.entries())await db.query("insert into app.entry_lines(book_id,entry_id,line_no,account,amount_minor,section_id,member_id,value_delta,quantity) values($1,$2,$3,$4,$5,$6,$7,$8,$9)",[c.book_id,e.id,i+1,l.account,l.amount_minor,l.section_id,l.member_id,l.value_delta,l.quantity]);
   await db.query("update app.commands set status='posted',result=jsonb_build_object('entryId',$2::uuid) where id=$1",[c.id,e.id]);
   if(c.id===id)entryId=e.id;
  }

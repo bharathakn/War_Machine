@@ -6,8 +6,11 @@ import {derive,type Recipe,type Line} from "@/domain/commands/recipes";
 import {parsePayload} from "@/domain/commands/parse";
 import {correctionRecipe,correctable} from "./corrections";
 import {dealRecipe,recordDeal,type DealFact} from "./deals";
+import {physicalQuantity,checkQuantityHistory} from "./physical";
+import {payTo} from "./payment-methods";
 import {offerCopies} from "./linked";
 import {fundingRecipe} from "./funding";
+import {reopenPlan,postReopen,type ReopenPlan} from "./reopen";
 import {createLoan,changeTerms} from "./loans";
 import {calculateSplit} from "./profit";
 import {HttpError} from "./http";
@@ -19,10 +22,16 @@ async function preview(db:Connection,book:string,id:string,type:string,p:Payload
  if(p.occurredOn<b.start_date || p.occurredOn>b.today)throw new HttpError(422,"DATE_OUTSIDE_BOOK");
  if(p.fromOn&&p.fromOn<b.start_date)throw new HttpError(422,"DATE_OUTSIDE_BOOK");
  if(type.startsWith("setup.opening") && p.occurredOn!==b.start_date)throw new HttpError(422,"USE_START_DATE");
+ let selectedPayment;
+ if(p.paymentMethod){
+  const {rows:[member]}=await db.query("select app.my_member_id($1) id",[book]);
+  if(member.id!==p.member)throw new HttpError(403,"ONLY_LENDING_PARTNER");
+  selectedPayment=await payTo(db,p.paymentMethod);
+ }
  let outstanding=0n;
  if(p.loan){
   const {rows:[l]}=await db.query("select status,disbursed_on::text,manager_member_id=app.my_member_id(book_id) manager from app.loans where id=$1 and book_id=$2",[p.loan,book]);
-  if(!l || !["loan.record_recovery","loan.pay_funder"].includes(type)&&!["active","principal_only"].includes(l.status) || p.occurredOn<l.disbursed_on)throw new HttpError(422,"LOAN_UNAVAILABLE");
+  if(!l || !["loan.record_recovery","loan.pay_funder","loan.reopen"].includes(type)&&!["active","principal_only"].includes(l.status) || p.occurredOn<l.disbursed_on)throw new HttpError(422,"LOAN_UNAVAILABLE");
   if(!["loan.record_payment","loan.record_recovery"].includes(type) && !l.manager && !(type==="loan.change_manager"&&(await db.query("select app.book_role($1) role",[book])).rows[0].role==="admin"))throw new HttpError(403,"ONLY_LENDING_PARTNER");
   if(l.status==="principal_only"&&BigInt(p.interestMinor??0)>0n)throw new HttpError(422,"PRINCIPAL_ONLY");
   const {rows:[balances]}=await db.query("select coalesce(sum(balance),0) n from app.balances($1,$3) where loan_id=$2 and account='loan_receivable'",[book,p.loan,p.occurredOn]);
@@ -36,11 +45,16 @@ async function preview(db:Connection,book:string,id:string,type:string,p:Payload
  let second:{kind:string,lines:Line[]}|undefined;
  let recipe:Recipe, split:Split|undefined,deal:DealFact|undefined;
  let originalDate:string|undefined;
+ let reopen:ReopenPlan|undefined;
  if(type==="asset.correct_value"){
-  const {rows:[val]}=await db.query("select id,section_id,as_of::text from app.valuations v where id=$1 and book_id=$2 and not exists(select 1 from app.valuations n where n.supersedes_id=v.id)",[p.valuation,book]);
+  const {rows:[val]}=await db.query("select id,section_id,quantity,as_of::text from app.valuations v where id=$1 and book_id=$2 and not exists(select 1 from app.valuations n where n.supersedes_id=v.id)",[p.valuation,book]);
   if(!val||(p.valueAction==="replace")!==(p.valueMinor!==undefined))throw new HttpError(422,"INVALID_VALUATION_CORRECTION");
   originalDate=val.as_of;
-  recipe={kind:"valuation",lines:[],values:[{section_id:val.section_id,as_of:p.occurredOn,value_minor:p.valueMinor??null,supersedes_id:val.id}]};
+  recipe={kind:"valuation",lines:[],values:[{section_id:val.section_id,as_of:p.occurredOn,value_minor:p.valueMinor??null,supersedes_id:val.id,...(p.valueMinor!==undefined&&val.quantity?{quantity:val.quantity}:{})}]};
+ }else if(type==="loan.reopen"){
+  reopen=await reopenPlan(db,book,p);
+  originalDate=reopen.postings.map(row=>row.on).sort()[0];
+  recipe={kind:"loan.reopen",lines:[]};
  }else if(type==="profit.split"){
    split=await calculateSplit(db,book,p);
    const lines:Line[]=[{account:"profit_allocated",amount_minor:split.amount},...split.members.map(m=>({account:"capital_allocation",amount_minor:String(-BigInt(m.amount)),member_id:m.id}))];
@@ -49,9 +63,12 @@ async function preview(db:Connection,book:string,id:string,type:string,p:Payload
   const change=await correctionRecipe(db,book,type,p);recipe=change;second=change.second;
  } else if(type.startsWith("deal.")){const d=await dealRecipe(db,book,id,type,p);recipe=d.recipe;deal=d.fact;} else if(["loan.change_manager","loan.change_terms","loan.waive_due"].includes(type))recipe={kind:type,lines:[]};
  else recipe=await fundingRecipe(db,book,id,type,p,outstanding)??derive(type,p,id,outstanding);
+ await physicalQuantity(db,book,type,p,recipe);
  const locked=!!b.locked && (p.occurredOn<=b.locked||!!originalDate&&originalDate<=b.locked);
  const effects=recipe.lines.map(l=>({...l,kind:recipe.kind,occurred_on:p.occurredOn}));
+ if(reopen)for(const row of reopen.postings)effects.push(...row.lines.map(l=>({...l,kind:row.kind,occurred_on:row.on})));
  if(second)effects.push(...second.lines.map(l=>({...l,kind:second.kind,occurred_on:p.occurredOn})));
+ await checkQuantityHistory(db,effects);
  const sections=[...new Set([...effects.map(l=>l.section_id),...(recipe.values??[]).map(v=>v.section_id)].filter(Boolean))];
  if(sections.length&&(await db.query("select id from app.sections where id=any($1::uuid[]) and book_id=$2 and archived_at is null",[sections,book])).rowCount!==sections.length)throw new HttpError(422,"SECTION_UNAVAILABLE");
  const bankIds=[...new Set(effects.filter(l=>l.account==="cash").map(l=>l.section_id!))];
@@ -72,7 +89,7 @@ async function preview(db:Connection,book:string,id:string,type:string,p:Payload
   const {rows:[v]}=await db.query("select cost from app.section_values($1,$2) where section_id=$3",[book,p.occurredOn,p.asset]);
   if(!v || BigInt(p.principalMinor)>BigInt(v.cost))throw new HttpError(422,"EXCEEDS_REMAINING_COST");
  }
- return {title:commands[type].label,kind:recipe.kind,effects,values:recipe.values??[],approval:recipe.approval??(locked?"locked_change":null),locked,after,split,deal,secondKind:second?.kind,outstanding:String(outstanding),details:p};
+ return {title:commands[type].label,kind:recipe.kind,effects,values:recipe.values??[],approval:recipe.approval??(locked?"locked_change":null),locked,after,split,deal,reopen,selectedPayment,secondKind:second?.kind,outstanding:String(outstanding),details:p};
 }
 type Preview=Awaited<ReturnType<typeof preview>>;
 export async function makeDraft(db:Connection,user:string,book:string,id:string,type:string,raw:unknown,importRow?:string,linkedId?:string){
@@ -108,8 +125,8 @@ async function saveSplit(db:Connection,book:string,id:string,p:Payload,s:Split) 
 }
 async function post(db:Connection,book:string,id:string,type:string,p:Payload,v:Preview,approval:string|null){
  const newLoan=type==="loan.give"||type==="setup.opening_loan";
- if(newLoan)await createLoan(db,book,id,p);
- let entry:string|null=null;
+ if(newLoan){await createLoan(db,book,id,p);if(v.selectedPayment)await db.query("update app.loans set pay_to=$2 where id=$1",[id,v.selectedPayment]);}
+ let entry:string|null=v.reopen?await postReopen(db,book,id,p,v.reopen,approval):null;
  const kinds=v.secondKind?[v.kind,v.secondKind]:[v.kind];
  for(const kind of kinds){
   const effects=v.effects.filter(l=>l.kind===kind);
@@ -118,7 +135,7 @@ async function post(db:Connection,book:string,id:string,type:string,p:Payload,v:
   const reverse=kind==="reversal"?p.entry:null,replace=p.entry&&!reverse?p.entry:null;
   const {rows:[row]}=await db.query("insert into app.entries(book_id,kind,occurred_on,amount_minor,command_id,approval_id,note,verification,reverses_entry_id,replaces_entry_id,reason) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id",[book,kind,p.occurredOn,headline,id,approval,p.note,p.verification??"none",reverse,replace,p.entry?p.note:null]);entry=row.id;
   if(v.deal&&type==="deal.apply")await recordDeal(db,book,id,type,p,v.deal,entry);
-  for(const [i,l] of effects.entries())await db.query("insert into app.entry_lines(book_id,entry_id,line_no,account,amount_minor,section_id,purpose_id,member_id,value_delta,loan_id,funder_id,deal_id,side_id,round_id,application_id) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",[book,entry,i+1,l.account,l.amount_minor,l.section_id,l.purpose_id,l.member_id,l.value_delta,l.loan_id,l.funder_id,l.deal_id,l.side_id,l.round_id,l.application_id]);
+  for(const [i,l] of effects.entries())await db.query("insert into app.entry_lines(book_id,entry_id,line_no,account,amount_minor,section_id,purpose_id,member_id,value_delta,loan_id,funder_id,deal_id,side_id,round_id,application_id,quantity) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",[book,entry,i+1,l.account,l.amount_minor,l.section_id,l.purpose_id,l.member_id,l.value_delta,l.loan_id,l.funder_id,l.deal_id,l.side_id,l.round_id,l.application_id,l.quantity]);
  }
  if(v.deal&&type==="deal.apply"&&!entry)await recordDeal(db,book,id,type,p,v.deal,null);
  if(p.correction){
@@ -126,8 +143,8 @@ async function post(db:Connection,book:string,id:string,type:string,p:Payload,v:
   if(!decided.rowCount)throw new HttpError(409,"CORRECTION_UNAVAILABLE");
  }
  if(v.deal&&type!=="deal.apply")await recordDeal(db,book,id,type,p,v.deal,entry);
- for(const val of v.values)await db.query("insert into app.valuations(book_id,section_id,as_of,value_minor,command_id,approval_id,label,supersedes_id,note) values($1,$2,$3,$4,$5,$6,$7,$8,$9)",[book,val.section_id,val.as_of,val.value_minor,id,approval,p.verification??"none",val.supersedes_id,p.note]);
- if(newLoan||p.loan){
+ for(const val of v.values)await db.query("insert into app.valuations(book_id,section_id,as_of,value_minor,command_id,approval_id,label,supersedes_id,note,quantity) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",[book,val.section_id,val.as_of,val.value_minor,id,approval,p.verification??"none",val.supersedes_id,p.note,val.quantity]);
+ if((newLoan||p.loan)&&!v.reopen){
   let event=type==="setup.opening_loan"?"opening":newLoan?"disbursed":"payment";
   if(type==="loan.pay_funder")event="funder_paid";
   if(type==="loan.record_recovery")event="recovery";

@@ -57,6 +57,7 @@ export async function fundingRecipe(db:Connection,book:string,id:string,type:str
  }
  if(type==="loan.record_recovery"){
   const {rows:losses}=await db.query(`select l.funder_id,sum(l.amount_minor)::text amount from app.entry_lines l join app.entries e on e.id=l.entry_id where l.book_id=$1 and l.loan_id=$2 and e.occurred_on<=$3
+    and not exists(select 1 from app.entries rev where rev.reverses_entry_id=e.id)
     and ((e.kind in ('loan_write_off','loan_recovery') and l.account='loan_writeoff') or (e.kind='loan_write_off' and l.account='funder_at_risk') or (e.kind='loan_recovery' and l.account='funder_payable'))
     group by l.funder_id`,[book,loan,p.occurredOn]);
   const weights=funds.map(f=>BigInt(losses.find(r=>(r.funder_id??null)===(f.is_self?null:f.id))?.amount??0));

@@ -1,4 +1,4 @@
-import {randomBytes} from "node:crypto";
+import {createHash,randomBytes} from "node:crypto";
 import {homedir} from "node:os";
 import {join,dirname} from "node:path";
 import {mkdir,readFile,writeFile} from "node:fs/promises";
@@ -18,7 +18,7 @@ async function initialise(){
  await mkdir(dirname(file),{mode:0o700,recursive:true});
  const passwords={postgres:key(),wm_app:key(),wm_auth:key(),wm_jobs:key()};
  const url=role=>"postgres://"+role+":"+passwords[role]+"@127.0.0.1:54329/war_machine";
- const content={WM_LOCAL_POSTGRES_PASSWORD:passwords.postgres,OWNER_DATABASE_URL:url("postgres"),DATABASE_URL:url("wm_app"),AUTH_DATABASE_URL:url("wm_auth"),JOBS_DATABASE_URL:url("wm_jobs"),APP_URL:"http://localhost:3000",APP_ENV:"local",SIGNUPS_OPEN:"false",SIGNUP_EMAILS:"",WM_LOCAL_FILES_DIR:join(dirname(file),"files"),CRON_SECRET:key(),HMAC_SECRET:key(),BETTER_AUTH_SECRET:key()};
+ const content={WM_LOCAL_POSTGRES_PASSWORD:passwords.postgres,OWNER_DATABASE_URL:url("postgres"),DATABASE_URL:url("wm_app"),AUTH_DATABASE_URL:url("wm_auth"),JOBS_DATABASE_URL:url("wm_jobs"),APP_URL:"http://localhost:3000",APP_ENV:"local",SIGNUPS_OPEN:"false",SIGNUP_EMAILS:process.argv.includes("--demo")?"partner.one@example.test,partner.two@example.test":"",WM_LOCAL_FILES_DIR:join(dirname(file),"files"),CRON_SECRET:key(),HMAC_SECRET:key(),BETTER_AUTH_SECRET:key()};
  try{await writeFile(file,Object.entries(content).map(([k,v])=>k+"="+v).join("\n")+"\n",{flag:"wx",mode:0o600});}catch(e){if(e.code!=="EEXIST")throw e;}
  const settings=parseEnv(await readFile(file,"utf8"));
  if(new URL(settings.OWNER_DATABASE_URL).hostname!=="127.0.0.1"||new URL(settings.OWNER_DATABASE_URL).pathname!=="/war_machine")throw new Error("Local bootstrap requires the local war_machine database.");
@@ -35,10 +35,20 @@ async function initialise(){
   }else if(roles!==3)throw new Error("The local cluster already contains an incomplete set of application roles.");
   await c.query("commit");await migrate(c);
  }catch(e){await c.query("rollback");throw e;}finally{await c.end();}
- console.log("Local database ready. Set SIGNUP_EMAILS to the two addresses in "+file+" and use npm run local:start.");
+ console.log(settings.SIGNUP_EMAILS?"Local database ready with the saved access settings.":"Local database ready. Set your two SIGNUP_EMAILS addresses in "+file+".");
 }
 if(process.argv[2]==="init")await initialise();
-else if(process.argv[2]==="start"){
+else if(process.argv[2]==="mail"){
+ const address=process.argv[3]?.trim().toLowerCase();if(!address)throw new Error("Supply the local sign-in email.");
+ const key=createHash("sha256").update(address).digest("hex");
+ console.log(await readFile(join(dirname(file),"mail",key),"utf8"));
+}
+else if(["start","preview"].includes(process.argv[2])){
+ await initialise();
  const env=parseEnv(await readFile(file,"utf8"));delete env.OWNER_DATABASE_URL;delete env.WM_LOCAL_POSTGRES_PASSWORD;
- await processRun(process.execPath,["node_modules/next/dist/bin/next","dev","--webpack","--hostname","127.0.0.1"],{...process.env,...env});
+ if(env.APP_ENV!=="local"||!["localhost","127.0.0.1"].includes(new URL(env.APP_URL).hostname))throw new Error("Use the loopback-only local settings.");
+ const serverEnv={...process.env,...env,WM_LOCAL_MAIL_DIR:join(dirname(file),"mail"),NEXT_TELEMETRY_DISABLED:"1"};
+ delete serverEnv.OWNER_DATABASE_URL;delete serverEnv.WM_LOCAL_POSTGRES_PASSWORD;
+ const args=process.argv[2]==="preview"?["start"]:["dev","--webpack"];
+ await processRun(process.execPath,["node_modules/next/dist/bin/next",...args,"--hostname","127.0.0.1","--port",new URL(env.APP_URL).port||"3000"],serverEnv);
 }else throw new Error("Use init or start.");

@@ -1,4 +1,7 @@
 import "server-only";
+import {createHash,randomUUID} from "node:crypto";
+import {mkdir,writeFile,rename} from "node:fs/promises";
+import {join} from "node:path";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import nodemailer from "nodemailer";
@@ -10,7 +13,15 @@ export function appUrl() {
 }
 export async function deliverEmail(to: string, subject: string, text: string, ceiling=450) {
   if (process.env.APP_ENV === "local" && ["localhost","127.0.0.1"].includes(new URL(appUrl()).hostname) && !process.env.GMAIL_USER) {
-    console.info("[Local development email]",subject,text);
+    const mailbox=process.env.WM_LOCAL_MAIL_DIR;
+    if(mailbox){
+      await mkdir(mailbox,{mode:0o700,recursive:true});
+      const key=createHash("sha256").update(to.trim().toLowerCase()).digest("hex");
+      const temp=join(mailbox,randomUUID());
+      await writeFile(temp,subject+"\n"+text+"\n",{mode:0o600,flag:"wx"});
+      await rename(temp,join(mailbox,key));
+      console.info("[Local development email] Saved to the private local inbox.");
+    }else console.info("[Local development email]",subject,text);
     return;
   }
   if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) throw new Error("MAIL_UNAVAILABLE");

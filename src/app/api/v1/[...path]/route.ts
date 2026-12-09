@@ -1,6 +1,7 @@
 import {z} from "zod";
 import {parsePhoneNumberFromString} from "libphonenumber-js";
 import {createHash} from "node:crypto";
+import {paymentMethods,savePaymentMethod} from "@/server/payment-methods";
 import {pushEndpoint} from "@/server/jobs";
 import {exportBook} from "@/server/exports";
 import {sharedAction} from "@/server/sharing";
@@ -49,6 +50,12 @@ async function handle(req:Request,ctx:{params:Promise<{path:string[]}>}){
     const deals=(await db.query("select app.my_shared_deals() as deal")).rows.map(r=>r.deal);
     const links=(await db.query("select * from app.my_linked_parties()")).rows;return {books,invites,shared,funded,deals,links};
    }
+   if(route==="me/payment-methods"&&method==="GET")return paymentMethods(db);
+   if(route==="me/payment-methods"&&method==="POST")return savePaymentMethod(db,body);
+   if(path.length===3&&path[0]==="me"&&path[1]==="payment-methods"&&method==="DELETE"){
+    const changed=await db.query("update app.payment_methods set archived_at=now() where id=$1 and user_id=app.current_user_id() and archived_at is null",[z.uuid().parse(path[2])]);
+    if(!changed.rowCount)throw new HttpError(404,"NOT_FOUND");return {saved:true};
+   }
    if(route==="me/connect-book"&&method==="POST"){
     const p=z.strictObject({party:z.uuid(),book:z.uuid()}).parse(body);
     await db.query("select app.connect_party_book($1,$2)",[p.party,p.book]);return {saved:true};
@@ -95,7 +102,7 @@ async function handle(req:Request,ctx:{params:Promise<{path:string[]}>}){
     const {rows:[personal]}=await db.query("select id from app.books where kind='personal' and owner_user_id=$1",[user]);
     const {zipSync,strToU8}=await import("fflate");
     const files:Record<string,Uint8Array>={};
-    for(const table of ["profiles","user_preferences","notification_preferences","consents"]){
+    for(const table of ["profiles","user_preferences","notification_preferences","consents","payment_methods"]){
      files[table+".json"]=strToU8(JSON.stringify((await db.query("select * from app."+table+" where user_id=$1",[user])).rows));
     }
     files["borrowed.json"]=strToU8(JSON.stringify((await db.query("select app.my_borrowed_loans() loan")).rows.map(r=>r.loan)));

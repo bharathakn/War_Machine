@@ -3,6 +3,7 @@ import { z } from "zod";
 import {randomBytes,createHash} from "node:crypto";
 import type {Connection} from "./db";
 import {HttpError} from "./http";
+import {paymentMethods,payTo} from "./payment-methods";
 import {draftMove,moveOptions} from "./moves";
 import {configureDeal,dealOptions} from "./deals";
 import {makeDraft,confirm} from "./commands";
@@ -22,16 +23,16 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
  if(method==="POST"&&action==="move-sections")return draftMove(db,book,body);
  if(get && (action==="dashboard"||action==="workspace")){
   const [totals]=await rows("select * from app.book_totals($1)");
-  const sections=await rows("select id,name,type,currency,real_account_id from app.sections where book_id=$1 and archived_at is null order by sort_order,name,id");
+  const sections=await rows("select id,name,type,currency,quantity_unit,holder_name,real_account_id from app.sections where book_id=$1 and archived_at is null order by sort_order,name,id");
   const members=await rows("select member_id as id,full_name as name,role,user_id from app.book_people($1) where status='active' order by joined_at,member_id");
   const purposes=await rows("select id,name,target_minor from app.purposes where book_id=$1 and kind='user' and archived_at is null order by name");
   const parties=await rows("select id,display_name as name from app.parties where book_id=$1 and archived_at is null order by display_name");
-  const loans=await rows("select l.id,p.display_name as name,l.status,l.principal_minor,l.disbursed_on::text,(select a.id from app.agreements a where a.loan_id=l.id and a.status='accepted' order by a.terms_version desc limit 1) as agreement from app.loans l join app.parties p on p.id=l.borrower_party_id where l.book_id=$1 order by l.created_at desc limit 100");
-  const reports=await rows("select r.id,r.loan_id,r.paid_on::text,r.amount_minor,r.principal_minor,r.interest_minor,p.display_name as name,r.note from app.loan_reports r join app.loans l on l.id=r.loan_id join app.parties p on p.id=l.borrower_party_id where r.book_id=$1 and r.status='pending' order by r.created_at");
+  const loans=await rows("select l.id,p.display_name as name,l.status,l.manager_member_id=app.my_member_id(l.book_id) as managed,l.pay_to,l.principal_minor,l.disbursed_on::text,(select a.id from app.agreements a where a.loan_id=l.id and a.status='accepted' order by a.terms_version desc limit 1) as agreement from app.loans l join app.parties p on p.id=l.borrower_party_id where l.book_id=$1 order by l.created_at desc limit 100");
+  const reports=await rows("select r.id,r.loan_id,r.paid_on::text,r.amount_minor,r.principal_minor,r.interest_minor,r.proof_file_id,p.display_name as name,r.note from app.loan_reports r join app.loans l on l.id=r.loan_id join app.parties p on p.id=l.borrower_party_id where r.book_id=$1 and r.status='pending' order by r.created_at");
   const funders=await rows("select f.id,p.display_name as name,f.loan_id from app.loan_funders f join app.parties p on p.id=f.party_id where f.book_id=$1 order by f.loan_id,f.position");
   const realAccounts=await rows("select id,label as name,untracked_other_money from app.real_accounts where registered_by=app.current_user_id() and currency=$1 and archived_at is null order by label",[b.currency]);
   const valuations=await rows("select v.id,s.name||' · '||v.as_of::text as name from app.valuations v join app.sections s on s.id=v.section_id where v.book_id=$1 and not exists(select 1 from app.valuations n where n.supersedes_id=v.id) order by v.seq desc");
-  return {book:b,realAccounts,valuations,totals,sections,members,purposes,parties,loans,reports,funders,...await dealOptions(db,book)};
+  return {book:b,paymentMethods:await paymentMethods(db),realAccounts,valuations,totals,sections,members,purposes,parties,loans,reports,funders,...await dealOptions(db,book)};
  }
  if(get && action==="imports"){
   const before=id.optional().parse(url.searchParams.get("before")??undefined);
@@ -47,13 +48,19 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
  if(get && action==="checks")return rows("select c.id,s.name,c.as_of::text,c.result,c.expected_minor,c.actual_minor,c.difference_minor from app.checks c join app.sections s on s.id=c.section_id where c.book_id=$1 order by checked_at desc limit 50");
  if(get && action==="issues")return rows("select id,title,kind,status,amount_minor,created_at from app.issues where book_id=$1 order by created_at desc limit 50");
  if(get && action==="member-balances")return rows("select p.member_id id,p.full_name name,coalesce(c.capital,0)::text capital,coalesce(c.owed_to_member,0)::text owed from app.book_people($1) p left join app.member_capital($1) c on c.member_id=p.member_id order by p.joined_at,p.member_id");
- if(get && action==="holdings")return rows("select s.id,s.name,s.type,v.cost,v.est_value,v.valued_on::text as valued,coalesce(v.est_value,(select sum(b.balance) from app.balances(s.book_id) b where b.section_id=s.id and b.account in ('cash','on_hold')),0)::text as amount_minor from app.sections s left join app.section_values($1) v on v.section_id=s.id where s.book_id=$1 and s.archived_at is null order by s.sort_order,s.name");
+ if(get && action==="holdings")return rows("select s.id,s.name,s.type,s.holder_name,s.quantity_unit,(select trim_scale(sum(l.quantity))::text from app.entry_lines l where l.section_id=s.id) quantity,v.cost,v.est_value,v.valued_on::text as valued,coalesce(v.est_value,(select sum(b.balance) from app.balances(s.book_id) b where b.section_id=s.id and b.account in ('cash','on_hold')),0)::text as amount_minor from app.sections s left join app.section_values($1) v on v.section_id=s.id where s.book_id=$1 and s.archived_at is null order by s.sort_order,s.name");
  if(method==="PATCH"&&!action){
   if(b.role!=="admin")throw new HttpError(403,"ADMIN_REQUIRED");
   const p=z.strictObject({startDate:date}).parse(body);
   return (await rows("update app.books set start_date=$2 where id=$1 returning start_date::text",[book,p.startDate]))[0];
  }
  if(method!=="POST")throw new HttpError(404,"NOT_FOUND");
+ if(path.length===3&&path[0]==="loans"&&path[2]==="payment-details"){
+  const p=z.strictObject({method:id.nullable()}).parse(body);
+  const details=p.method?await payTo(db,p.method):null;
+  const updated=await db.query("update app.loans set pay_to=$3 where id=$1 and book_id=$2 and manager_member_id=app.my_member_id($2)",[id.parse(path[1]),book,details]);
+  if(!updated.rowCount)throw new HttpError(403,"ONLY_LENDING_PARTNER");return {saved:true};
+ }
  if(path.length===3&&path[0]==="reports"&&path[2]==="reject"){
   const p=z.strictObject({reason:name}).parse(body);
   const [r]=await rows("update app.loan_reports set status='rejected',decision_note=$3 where book_id=$1 and id=$2 and status='pending' returning id,reported_by",[book,id.parse(path[1]),p.reason]);
@@ -116,8 +123,9 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
  }
  if(["deals","deal-rounds","deal-accounts"].includes(action))return configureDeal(db,book,action,body);
  if(action==="sections"){
-  const p=z.strictObject({name,type:z.enum(["bank","investment","physical","loans","deal","hold","other"])}).parse(body);
-  return (await rows("insert into app.sections(book_id,name,type,currency) values($1,$2,$3,$4) returning id,name,type",[book,p.name,p.type,b.currency]))[0];
+  const p=z.strictObject({name,type:z.enum(["bank","investment","physical","loans","deal","hold","other"]),unit:name.optional(),holder:name.optional()}).parse(body);
+  if(p.unit&&p.type!=="physical")throw new HttpError(422,"QUANTITY_REQUIRES_PHYSICAL_SECTION");
+  return (await rows("insert into app.sections(book_id,name,type,currency,quantity_unit,holder_name) values($1,$2,$3,$4,$5,$6) returning id,name,type",[book,p.name,p.type,b.currency,p.unit,p.holder]))[0];
  }
  if(action==="purposes"||action==="parties"){
   const p=z.strictObject({name}).parse(body);
