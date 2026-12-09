@@ -35,7 +35,7 @@ try{
  if((await restore.query("select count(*) n from pg_namespace where nspname in ('app','auth','migrations')")).rows[0].n!=="0")throw new Error("Restore target is in use.");
  await source.query("begin isolation level repeatable read read only");
  const watermark=await fingerprints(source);
- const files=(await source.query("select object_key,encode(sha256,'hex') sha256,bytes from app.files where true order by object_key")).rows;
+ const files=(await source.query("select object_key,encode(sha256,'hex') sha256,bytes from app.files order by object_key")).rows;
  const snap=(await source.query("select pg_export_snapshot() id")).rows[0].id,dbfile=join(tmp,"db.dump");
  const exclude=["auth.sessions","auth.verifications","auth.rate_limits","app.agreement_codes"];
  await postgres("pg_dump",["-Fc","--snapshot",snap,...exclude.map(t=>"--exclude-table-data="+t)],sourceUrl,{target:dbfile});

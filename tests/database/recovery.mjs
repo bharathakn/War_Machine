@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
-import {mkdtemp,readFile,readdir,rm} from "node:fs/promises";
+import {mkdtemp,readdir,rm} from "node:fs/promises";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import pg from "pg";
 import {fresh,url,PW} from "./migrate.mjs";
 import {connect} from "./driver.mjs";
+import {rehearse} from "../../scripts/rehearse-release.mjs";
 import {verify} from "../../scripts/backup/ledger.mjs";
 
 const run=promisify(execFile);
@@ -16,7 +17,7 @@ const name="wm_restore_"+crypto.randomUUID().replaceAll("-","");
 const admin=new pg.Client({connectionString:process.env.WM_TEST_ADMIN_URL});
 try {
  const account=await driver.person("recovery_user","Recovery Example");
- const book=account.personal??(await db.query("select id from app.books where owner_user_id=$1",[account.id])).rows[0].id;
+ const book=account.book;
  await driver.as(account.id,async c=>{await c.query("update app.books set start_date='2025-01-01' where id=$1",[book]);});
  const bank=await driver.one(account.id,"insert into app.sections(book_id,name,type,currency) values($1,'Synthetic bank','bank','INR') returning id",[book]);
  await driver.post(account.id,{book,kind:"opening_balance",on:"2025-01-01",lines:[{account:"cash",section:bank.id,amount:6400000n},{account:"opening_difference",amount:-6400000n}]});
@@ -34,8 +35,8 @@ try {
  await restored.connect();
  try{
   assert.equal((await restored.query("select bank from app.book_totals($1)",[book])).rows[0].bank,"6400000");
-  const masked=await readFile(new URL("../../db/scripts/mask.sql",import.meta.url),"utf8");
-  await restored.query(masked);await verify(restored,manifest.watermark,{exact:true,masked:true});
+  await rehearse(restored,manifest.watermark);
+  assert.equal((await restored.query("select count(*)::integer n from app.profiles where full_name=$1",["Recovery Example"])).rows[0].n,0);
  }finally{await restored.end();}
  console.log("Encrypted PostgreSQL backup, checksum, decryption, restore, ₹64,000 opening balance and masked rehearsal verified.");
-}finally{await driver.close();await db.end();await admin.end();await rm(tmp,{recursive:true,force:true});}
+}finally{await driver.end();await db.end();await admin.end();await rm(tmp,{recursive:true,force:true});}

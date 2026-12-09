@@ -11,3 +11,10 @@ export function displayMoney(amount:string,currency="INR",decimals=2){
  const parts=fmt.formatToParts(abs/scale);
  return (value<0n?"−":"")+parts.map(p=>p.type==="fraction"?String(abs%scale).padStart(decimals,"0"):p.value).join("");
 }
+
+export function decimalAmount(amount:string,decimals:number){
+ const value=BigInt(amount);
+ const digits=(value<0n?-value:value).toString().padStart(decimals+1,"0");
+ const decimal=decimals?digits.slice(0,-decimals)+"."+digits.slice(-decimals):digits;
+ return (value<0n?"-":"")+decimal;
+}

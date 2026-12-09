@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {auth,appUrl} from "@/server/auth";
+import {memberSession,appUrl} from "@/server/auth";
 import {withUser} from "@/server/db";
 import {reply,failure,HttpError} from "@/server/http";
 import {directIntent,intents,maskText,extractDraft} from "@/domain/assistant/parser";
@@ -7,7 +7,7 @@ import {directIntent,intents,maskText,extractDraft} from "@/domain/assistant/par
 export async function POST(req:Request,{params}:{params:Promise<{book:string}>}){
  try{
   if(req.headers.get("origin")!==appUrl())throw new HttpError(403,"ORIGIN_FORBIDDEN");
-  const session=await auth().api.getSession({headers:req.headers});
+  const session=await memberSession(req.headers);
   if(!session?.user.emailVerified)throw new HttpError(401,"SIGN_IN_REQUIRED");
   const user=session.user.id,book=z.uuid().parse((await params).book);
   const raw=await req.text();if(raw.length>8192)throw new HttpError(413,"BODY_TOO_LARGE");
@@ -16,7 +16,7 @@ export async function POST(req:Request,{params}:{params:Promise<{book:string}>})
   const context=await withUser(user,async db=>{
    const {rows:[b]}=await db.query("select app.can_write(b.id) ok,app.book_today(b.id)::text today,c.decimals,b.currency from app.books b join app.currencies c on c.code=b.currency where b.id=$1",[book]);
    if(!b?.ok)throw new HttpError(403,"NOT_ALLOWED");
-   if(p.consent!==undefined)await db.query("insert into app.consents(user_id,document,version,granted) values($1,'ai_processing','v1',$2)",[user,p.consent]);
+   if(p.consent!==undefined)await db.query("insert into app.consents(user_id,document,version,granted) select $1,'ai_processing','v1',$2::boolean where coalesce((select granted from app.consents where user_id=$1 and document='ai_processing' order by at desc,id desc limit 1),false)<>$2",[user,p.consent]);
    const {rows:names}=await db.query("select id,name,case when type in ('physical','investment','other') then 'asset' else type end as type from app.sections where book_id=$1 and archived_at is null union all select id,display_name,'party' from app.parties where book_id=$1 union all select member_id,full_name,'member' from app.book_people($1) union all select id,name,'purpose' from app.purposes where book_id=$1 union all select id,name,'book' from app.books where id=$1 union all select id,name,'deal' from app.deals where book_id=$1",[book]);
    const question=/^\s*(?:what(?:'s| is)|how much is) (?:our |my |the )?(free cash|total value|realised profit)\??\s*$/i.exec(p.message);
    if(question){const {rows:[totals]}=await db.query("select free_cash,total_value,realised from app.book_totals($1)",[book]);const key=question[1].toLowerCase();return {answer:{label:key,amount:String(totals[({"free cash":"free_cash","total value":"total_value","realised profit":"realised"} as Record<string,string>)[key]]),currency:b.currency,decimals:b.decimals},names:[],b,remote:false};}

@@ -9,11 +9,15 @@
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
-    "check": "tsc --noEmit",
+    "check": "node scripts/check-migrations.mjs && tsc --noEmit",
     "test": "node tests/domain/engine.test.mjs && node --test tests/domain/*.test.ts",
     "test:db": "node tests/database/run-story.mjs && node tests/database/paths.test.mjs && node tests/database/diff.test.mjs",
     "migrate": "node scripts/migrate.mjs",
-    "test:e2e": "node tests/e2e/workspace.mjs"
+    "test:e2e": "node tests/e2e/workspace.mjs",
+    "local:init": "node scripts/local.mjs init",
+    "local:start": "node scripts/local.mjs start",
+    "test:recovery": "node tests/database/recovery.mjs",
+    "check:staging": "node scripts/staging-check.mjs"
   },
   "dependencies": {
     "next": "16.4.6",

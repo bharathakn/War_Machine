@@ -1,7 +1,7 @@
 import "server-only";
 import type {Connection} from "./db";
 import type {Payload} from "@/contracts/commands";
-import {allocate,checkpointAfter,replayUnits,shareByUnits,splitAmount,sum,timeWeights,SCALE} from "@/domain/money/engine.mjs";
+import {allocate,checkpointAfter,replayUnits,shareByUnits,splitAmount,sum,timeWeights} from "@/domain/money/engine.mjs";
 import {HttpError} from "./http";
 
 export async function calculateSplit(db:Connection, book:string, p:Payload) {
@@ -48,5 +48,5 @@ export async function calculateSplit(db:Connection, book:string, p:Payload) {
  const shares=p.splitMethod==="units"?shareByUnits(calc.amount,gains,weights):allocate(calc.amount,weights);
  const after=checkpointAfter({method:p.splitMethod,shares,capital,equity,pool:BigInt(totals.total_value),weights});
  return {amount:String(calc.amount),carried:String(carried),carriedAfter:String(calc.carriedAfter),realised:String(calc.realisedPart),earlier:String(earlier.amount),
-  members:members.map((id,i)=>({id,amount:String(shares[i]),weight:String(weights[i]),capitalAfter:String(capital[i]+shares[i]),gain:String(gains[i]),unitsAfter:after?String(after[i]/SCALE):null}))};
+  members:members.map((id,i)=>({id,amount:String(shares[i]),weight:String(weights[i]),capitalAfter:String(capital[i]+shares[i]),gain:String(gains[i]),unitsAfter:after?((after[i]<0n?"-":"")+(after[i]<0n?-after[i]:after[i]).toString().padStart(13,"0").replace(/(\d{12})$/,".$1")):null}))};
 }

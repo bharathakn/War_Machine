@@ -1,0 +1,58 @@
+name: Verified encrypted backup
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '10 20 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: ledger-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: vars.BACKUPS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: backup
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: runner-only-restore
+          POSTGRES_DB: rehearsal
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --omit=dev --ignore-scripts
+      - run: sudo apt-get update && sudo apt-get install -y age
+      - name: Create restore roles
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: runner-only-restore
+          PGDATABASE: rehearsal
+        run: psql -v ON_ERROR_STOP=1 -v app_password=local-app -v auth_password=local-auth -v jobs_password=local-jobs -f db/bootstrap/00_roles.sql
+      - name: Restore, compare and encrypt
+        env:
+          OWNER_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          WM_RESTORE_DATABASE_URL: postgres://postgres:runner-only-restore@127.0.0.1:5432/rehearsal
+          WM_PG_CLIENT_IMAGE: postgres:18
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          WM_BACKUP_OUTPUT: ${{ runner.temp }}/encrypted-ledger
+          S3_REGION: ${{ vars.S3_REGION }}
+          S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+          S3_BUCKET: ${{ vars.S3_BUCKET }}
+          STORAGE_BACKUP_KEY_ID: ${{ secrets.STORAGE_BACKUP_KEY_ID }}
+          STORAGE_BACKUP_SECRET: ${{ secrets.STORAGE_BACKUP_SECRET }}
+        run: node scripts/backup/nightly.mjs
+      - name: Store encrypted release
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          BACKUP_REPOSITORY: ${{ vars.BACKUP_REPOSITORY }}
+          WM_BACKUP_OUTPUT: ${{ runner.temp }}/encrypted-ledger
+        run: node scripts/backup/publish.mjs

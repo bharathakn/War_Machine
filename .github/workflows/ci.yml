@@ -24,6 +24,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check && npm test && npm run test:db
+      - run: sudo apt-get update && sudo apt-get install -y age
+      - run: npm run test:recovery
+        env:
+          WM_PG_CLIENT_IMAGE: postgres:18
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

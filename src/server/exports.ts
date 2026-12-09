@@ -1,5 +1,6 @@
 import "server-only";
 import {zipSync,strToU8} from "fflate";
+import {decimalAmount} from "@/domain/money/format";
 import writeXlsx from "write-excel-file/node";
 import type {Connection} from "./db";
 import {HttpError} from "./http";
@@ -27,16 +28,18 @@ function value(cell:unknown){
 }
 export async function exportBook(db:Connection,book:string,format:string){
  if(!["xlsx","csv"].includes(format))throw new HttpError(400,"INVALID_FORMAT");
- if(!(await db.query("select 1 from app.books where id=$1",[book])).rowCount)throw new HttpError(404,"NOT_FOUND");
+ const {rows:[currency]}=await db.query("select decimals from app.currencies c join app.books b on b.currency=c.code where b.id=$1",[book]);
+ if(!currency)throw new HttpError(404,"NOT_FOUND");
  if(!(await db.query("select app.hit_limit($1,3600,10) ok",["export:"+book])).rows[0].ok)throw new HttpError(429,"RATE_LIMIT");
  const files:Record<string,Uint8Array>={},sheets=[];
  for(const [name,sql] of Object.entries(queries)){
   const result=await db.query(sql,[book]),cols=result.fields.map(f=>f.name);
-  const data=[cols,...result.rows.map(r=>cols.map(c=>value(r[c])))];
+  const money=cols.filter(c=>name==="Summary"||c.endsWith("_minor")||name==="Members"&&c!=="full_name");
+  const data=[[...cols,...money.map(c=>c+"_decimal")],...result.rows.map(r=>[...cols.map(c=>value(r[c])),...money.map(c=>r[c]==null?"":decimalAmount(r[c],currency.decimals))])];
   if(format==="xlsx")sheets.push({sheet:name,data:data.map(r=>r.map(v=>({type:String,value:v})))});
   else files[name+".csv"]=strToU8(data.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(",")).join("\r\n"));
  }
- files["README.txt"]=strToU8("All financial values are exact minor units of the book currency. For INR divide by 100 for rupees. Rows marked reversed remain part of the audit history.");
+ files["README.txt"]=strToU8("Monetary columns have exact minor units and matching decimal columns in the book currency. Rows marked reversed remain part of the audit history.");
  const filename="war-machine-"+(format==="xlsx"?"ledger.xlsx":"ledger.zip");
  const bytes=format==="xlsx"?await writeXlsx(sheets).toBuffer():zipSync(files,{level:3});
  return new Response(new Uint8Array(bytes),{headers:{"Content-Type":format==="xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/zip","Content-Disposition":'attachment; filename="'+filename+'"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});

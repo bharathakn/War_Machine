@@ -17,7 +17,7 @@ begin
   truncate app.push_subscriptions, app.agreement_codes, app.ai_sessions, app.error_events, app.rate_counters;
   update auth.users set name = 'Person', email = id::text || '@example.invalid', image = null;
 
-  update app.profiles set full_name = 'Person', username = 'u_' || substr(md5(user_id::text), 1, 20),
+  update app.profiles set full_name = 'Person', username = case when status='deleted' then 'deleted_' else 'u_' end || substr(md5(user_id::text), 1, 20),
     email = case when email is not null then user_id::text || '@example.invalid' end,
     phone_e164 = case when phone_e164 is not null then '+910000000000' end, city = null, bio = null;
   update app.payment_methods set upi_id = case when upi_id is not null then 'masked@upi' end, label = 'Method';

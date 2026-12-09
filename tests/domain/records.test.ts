@@ -21,3 +21,8 @@ test("principal received is separate from income",()=>{
 test("commands reject fields and dates outside their contract",()=>{
  assert.throws(()=>parsePayload("money.transfer",{occurredOn:"2026-02-31",amountMinor:"100",effects:[]}));
 });
+
+test("loan and IPO inputs preserve share precision and require explicit financial fields",()=>{
+ assert.equal(parsePayload("deal.sale",{occurredOn:"2026-12-09",round:crypto.randomUUID(),application:crypto.randomUUID(),side:crypto.randomUUID(),shares:"12.005",amountMinor:"5500"}).shares,"12.005");
+ assert.throws(()=>parsePayload("deal.sale",{occurredOn:"2026-12-09",round:crypto.randomUUID(),application:crypto.randomUUID(),side:crypto.randomUUID(),shares:"0",amountMinor:"5500"}));
+});

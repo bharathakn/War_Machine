@@ -13,7 +13,7 @@ export async function object(method:"GET"|"PUT"|"DELETE",key:string,bytes?:Buffe
  if(process.env.APP_ENV==="local"&&process.env.WM_LOCAL_FILES_DIR){
   const path=join(process.env.WM_LOCAL_FILES_DIR,key);
   if(method==="PUT"){await mkdir(dirname(path),{recursive:true,mode:0o700});await writeFile(path,bytes!,{mode:0o600,flag:"wx"});}
-  if(method==="DELETE")await unlink(path);
+  if(method==="DELETE")await unlink(path).catch(e=>{if(e.code!=="ENOENT")throw e;});
   if(method==="GET")return readFile(path);
   return Buffer.alloc(0);
  }
@@ -25,10 +25,15 @@ export async function object(method:"GET"|"PUT"|"DELETE",key:string,bytes?:Buffe
  if(!res.ok)throw new HttpError(503,"FILE_STORAGE_UNAVAILABLE");
  return method==="GET"?Buffer.from(await res.arrayBuffer()):Buffer.alloc(0);
 }
+export function newObjectKey(){
+ const date=new Date().toISOString().slice(0,7).replace("-","/");
+ return (process.env.APP_ENV==="production"?"production":process.env.APP_ENV==="staging"?"staging":"local")+"/"+date+"/"+crypto.randomUUID();
+}
 const max=3*1024*1024;
-export async function upload(user:string,book:string|null,purpose:string,file:File){
+export async function upload(user:string,book:string|null,purpose:string,file:File,entry?:string){
  z.enum(["avatar","payment_qr","attachment","payment_proof","statement"]).parse(purpose);
  if(book)z.uuid().parse(book);
+ if(entry){z.uuid().parse(entry);if(!book||purpose!=="attachment")throw new HttpError(422,"FILE_SCOPE_INVALID");}
  if((["avatar","payment_qr","payment_proof"].includes(purpose))!==!book)throw new HttpError(422,"FILE_SCOPE_INVALID");
  if(file.size>max||!file.size)throw new HttpError(413,"FILE_SIZE");
  await withUser(user,async db=>{
@@ -46,14 +51,18 @@ export async function upload(user:string,book:string|null,purpose:string,file:Fi
   }catch{throw new HttpError(415,"UNSUPPORTED_FILE");}
  }
  if(bytes.length>max)throw new HttpError(413,"FILE_SIZE");
- const date=new Date().toISOString().slice(0,7).replace("-","/");
- const key=(process.env.APP_ENV==="production"?"production":process.env.APP_ENV==="staging"?"staging":"local")+"/"+date+"/"+crypto.randomUUID();
+ const key=newObjectKey();
  await object("PUT",key,bytes);
  try{return await withUser(user,async db=>{
   await db.query("select pg_advisory_xact_lock(hashtextextended($1,0))",[user]);
   if(book)await db.query("select app.lock_book($1)",[book]);
   const {rows:[quota]}=await db.query("select app.file_quota_used($1::uuid) as usage",[book]);
   if(BigInt(quota.usage.person)+BigInt(bytes.length)>20n*1024n**2n || book&&BigInt(quota.usage.book)+BigInt(bytes.length)>100n*1024n**2n)throw new HttpError(422,"FILE_QUOTA");
-  return (await db.query("insert into app.files(book_id,purpose,object_key,mime,bytes,sha256) values($1,$2,$3,$4,$5,$6) returning id,bytes,mime",[book,purpose,key,mime,bytes.length,createHash("sha256").update(bytes).digest()])).rows[0];
+  const saved=(await db.query("insert into app.files(book_id,purpose,object_key,mime,bytes,sha256) values($1,$2,$3,$4,$5,$6) returning id,bytes,mime",[book,purpose,key,mime,bytes.length,createHash("sha256").update(bytes).digest()])).rows[0];
+  if(entry){
+   const linked=await db.query("insert into app.attachments(book_id,file_id,subject_kind,subject_id) select $1,$2,'entry',id from app.entries where book_id=$1 and id=$3",[book,saved.id,entry]);
+   if(!linked.rowCount)throw new HttpError(404,"ENTRY_NOT_FOUND");
+  }
+  return saved;
  });}catch(e){await object("DELETE",key);throw e;}
 }

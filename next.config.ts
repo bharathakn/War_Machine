@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  outputFileTracingIncludes:{"/api/v1/agreements/*/pdf":["./assets/fonts/NotoSans-Regular.ttf"]},
   poweredByHeader: false,
   serverExternalPackages: ["pg", "nodemailer"],
   async headers() {

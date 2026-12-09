@@ -1,0 +1,44 @@
+import {randomBytes} from "node:crypto";
+import {homedir} from "node:os";
+import {join,dirname} from "node:path";
+import {mkdir,readFile,writeFile} from "node:fs/promises";
+import {spawn} from "node:child_process";
+import {parseEnv} from "node:util";
+import pg from "pg";
+import {migrate} from "./migrate.mjs";
+
+const file=process.env.WM_LOCAL_CONFIG||join(homedir(),".config","war-machine","local.env");
+const key=()=>randomBytes(32).toString("hex");
+async function processRun(command,args,env){
+ const proc=spawn(command,args,{env,stdio:"inherit"});
+ const status=await new Promise((resolve,reject)=>{proc.on("error",reject);proc.on("close",resolve);});
+ if(status!==0)throw new Error(command+" exited with "+status);
+}
+async function initialise(){
+ await mkdir(dirname(file),{mode:0o700,recursive:true});
+ const passwords={postgres:key(),wm_app:key(),wm_auth:key(),wm_jobs:key()};
+ const url=role=>"postgres://"+role+":"+passwords[role]+"@127.0.0.1:54329/war_machine";
+ const content={WM_LOCAL_POSTGRES_PASSWORD:passwords.postgres,OWNER_DATABASE_URL:url("postgres"),DATABASE_URL:url("wm_app"),AUTH_DATABASE_URL:url("wm_auth"),JOBS_DATABASE_URL:url("wm_jobs"),APP_URL:"http://localhost:3000",APP_ENV:"local",SIGNUPS_OPEN:"false",SIGNUP_EMAILS:"",WM_LOCAL_FILES_DIR:join(dirname(file),"files"),CRON_SECRET:key(),HMAC_SECRET:key(),BETTER_AUTH_SECRET:key()};
+ try{await writeFile(file,Object.entries(content).map(([k,v])=>k+"="+v).join("\n")+"\n",{flag:"wx",mode:0o600});}catch(e){if(e.code!=="EEXIST")throw e;}
+ const settings=parseEnv(await readFile(file,"utf8"));
+ if(new URL(settings.OWNER_DATABASE_URL).hostname!=="127.0.0.1"||new URL(settings.OWNER_DATABASE_URL).pathname!=="/war_machine")throw new Error("Local bootstrap requires the local war_machine database.");
+ await processRun("docker",["compose","up","-d","--wait","database"],{...process.env,WM_LOCAL_POSTGRES_PASSWORD:settings.WM_LOCAL_POSTGRES_PASSWORD});
+ const c=new pg.Client({connectionString:settings.OWNER_DATABASE_URL});
+ await c.connect();
+ try{
+  await c.query("begin");
+  const roles=(await c.query("select rolname from pg_roles where rolname in ('wm_app','wm_auth','wm_jobs')")).rowCount;
+  if(roles===0){
+   let bootstrap=await readFile(new URL("../db/bootstrap/00_roles.sql",import.meta.url),"utf8");
+   for(const [placeholder,variable] of [["app_password","DATABASE_URL"],["auth_password","AUTH_DATABASE_URL"],["jobs_password","JOBS_DATABASE_URL"]])bootstrap=bootstrap.replace(":'"+placeholder+"'",pg.escapeLiteral(decodeURIComponent(new URL(settings[variable]).password)));
+   await c.query(bootstrap);
+  }else if(roles!==3)throw new Error("The local cluster already contains an incomplete set of application roles.");
+  await c.query("commit");await migrate(c);
+ }catch(e){await c.query("rollback");throw e;}finally{await c.end();}
+ console.log("Local database ready. Set SIGNUP_EMAILS to the two addresses in "+file+" and use npm run local:start.");
+}
+if(process.argv[2]==="init")await initialise();
+else if(process.argv[2]==="start"){
+ const env=parseEnv(await readFile(file,"utf8"));delete env.OWNER_DATABASE_URL;delete env.WM_LOCAL_POSTGRES_PASSWORD;
+ await processRun(process.execPath,["node_modules/next/dist/bin/next","dev","--webpack","--hostname","127.0.0.1"],{...process.env,...env});
+}else throw new Error("Use init or start.");

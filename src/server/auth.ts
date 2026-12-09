@@ -8,17 +8,19 @@ export function appUrl() {
   if (!process.env.APP_URL) throw new Error("SERVICE_UNAVAILABLE");
   return new URL(process.env.APP_URL).origin;
 }
-export async function deliverEmail(to: string, subject: string, text: string) {
+export async function deliverEmail(to: string, subject: string, text: string, ceiling=450) {
   if (process.env.APP_ENV === "local" && ["localhost","127.0.0.1"].includes(new URL(appUrl()).hostname) && !process.env.GMAIL_USER) {
     console.info("[Local development email]",subject,text);
     return;
   }
   if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) throw new Error("MAIL_UNAVAILABLE");
-  const quota = await authPool().query("select app.use_quota('email','all',1,450) ok");
+  const quota = await authPool().query("select app.use_quota('email','all',1,$1) ok",[ceiling]);
   if (!quota.rows[0].ok) throw new Error("MAIL_LIMIT");
-  const smtp = nodemailer.createTransport({host:"smtp.gmail.com", port:465, secure:true, auth:{user:process.env.GMAIL_USER,pass:process.env.GMAIL_APP_PASSWORD}});
+  const smtp = nodemailer.createTransport({host:"smtp.gmail.com", port:465, secure:true,connectionTimeout:6000,greetingTimeout:6000,socketTimeout:8000, auth:{user:process.env.GMAIL_USER,pass:process.env.GMAIL_APP_PASSWORD}});
   await smtp.sendMail({from:{name:"War Machine",address:process.env.GMAIL_USER},to,subject,text});
 }
+function memberEmails(){return (process.env.SIGNUP_EMAILS??"").toLowerCase().split(",").map(s=>s.trim()).filter(Boolean);}
+function canRegister(email:string){return process.env.SIGNUPS_OPEN==="true"||memberEmails().includes(email.trim().toLowerCase());}
 function configure() {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret || secret.length < 32) throw new Error("SERVICE_UNAVAILABLE");
@@ -35,9 +37,18 @@ function configure() {
     verification:{modelName:"verifications",storeIdentifier:"hashed"},
     rateLimit:{enabled:true,storage:"database",modelName:"rate_limits"},
     advanced:{database:{generateId:"uuid"},ipAddress:{ipAddressHeaders:["x-real-ip"]}},
-    databaseHooks:{user:{create:{before:async user=>{const allowed=(process.env.SIGNUP_EMAILS??"").toLowerCase().split(",").map(s=>s.trim()).filter(Boolean);if(process.env.SIGNUPS_OPEN!=="true"&&!allowed.includes(user.email.trim().toLowerCase())) throw new APIError("FORBIDDEN",{message:"Registration is currently closed."});}}},
-      session:{create:{after:async s=>{await authPool().query("select app.sync_verified_email($1)",[s.userId]);}}}}
+    databaseHooks:{user:{create:{before:async user=>{if(!canRegister(user.email)) throw new APIError("FORBIDDEN",{message:"Registration is currently closed."});}}},
+      session:{create:{before:async s=>{
+        if(process.env.SIGNUPS_OPEN==="true")return;
+        const {rows:[person]}=await authPool().query("select email from auth.users where id=$1",[s.userId]);
+        if(!person||!canRegister(person.email))throw new APIError("FORBIDDEN",{message:"Access is restricted to invited accounts."});
+      },after:async s=>{await authPool().query("select app.sync_verified_email($1)",[s.userId]);}}}}
   });
 }
 let configured: ReturnType<typeof configure> | undefined;
 export const auth = () => configured ??= configure();
+
+export async function memberSession(headers:Headers){
+ const session=await auth().api.getSession({headers});
+ return session&&canRegister(session.user.email)?session:null;
+}
