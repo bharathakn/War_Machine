@@ -1,6 +1,6 @@
 # War Machine · Local build handoff
 
-**10 December 2026 · For the two partners and the next developer**
+**11 December 2026 · For the two partners and the next developer**
 
 War Machine currently runs as a private local website. Each partner has a personal ledger and can belong to the same partnership book. You can enter opening balances, record activity, vote on changes, track loans and IPOs, split profit, check a statement and export the books. The local demo uses two fictional people and starts with an empty partnership ledger. Your own opening figures and sign-off are still ahead.
 
@@ -20,7 +20,7 @@ The baseline review covered 54 existing project Markdown files. These comprise t
 | Product planning · `447a3c5` | The two-book model, money rules, partnership workflows, worked examples and earlier design decisions. [Prior plan versions](../../archive/) |
 | Technical planning · `8521a46` | Database roles, ledger structure, financial formulas, approval states, API design, privacy boundaries, testing and recovery plans. [Technical index](../technical/README.md) |
 | Initial application and test work · `ea1a52f` and `f151fad` | Local web application, database migrations, domain logic, test infrastructure and deployment configuration. |
-| Subsequent work in this checkout | Two-account demo and closed access checks, opening and posting refinements, borrower history and payment details, repeated corrections, co-funded loan reopening, approved physical quantities, two-book moves, exports, and encrypted full-plus-delta recovery. The migration sequence now reaches 25. [Engineering record](ENGINEERING.md) |
+| Subsequent work in this checkout | Two-account demo and closed access checks, opening and posting refinements, borrower history and payment details, repeated corrections, co-funded loan reopening, approved physical quantities, two-book moves, exports, and encrypted full-plus-delta recovery. Migration 26 adds completed IPO sale and charge revisions. [Engineering record](ENGINEERING.md) |
 
 ## A tour of the current website
 
@@ -51,6 +51,8 @@ Transfers move money between accounts. Purpose changes reserve or release cash i
 
 Investment deposits and withdrawals record cost separately from market value. A valuation is a dated observation. A sale or withdrawal can realise a gain or loss. Physical holdings also have a unit, an optional custodian and quantities up to eight decimal places. A withdrawal above the available units is rejected. Reversing the withdrawal restores those units. [Physical quantity handling](../../src/server/physical.ts) · [Browser and API cases](../../tests/e2e/workspace.mjs)
 
+In **Setup → Add section**, select the currency on the bank, hold or investment statement. In **Add entry**, select that section and enter the native amount and how much one native unit is worth in the book currency. The preview shows both amounts. An opening investment takes separate quotes for cost and current value. For a withdrawal, enter the proceeds at the transaction rate and the cost released at its recorded rate. The home screen shows foreign cash at recorded cost and identifies the latest holding statement and its rate. Expand a timeline item to inspect its original figures. [Step-by-step example](ENGINEERING.md#native-currency-walkthrough)
+
 An eligible section can move between a partner’s personal book and the partnership in either direction. The books and section must use compatible currency, bank earmarks must be cleared and loans and joint deals are excluded. The owner reviews both effects, obtains the shared vote and completes both postings together. A tested holding with ₹1,000 cost, ₹1,300 value and 20.12345678 grams produced ₹300 realised gain in the source and ₹1,300 starting cost in the destination. [Move workflow](../../src/server/moves.ts)
 
 ### Loans, borrowers and co-funders
@@ -65,13 +67,13 @@ The linked borrower sees their terms, schedule, history, payment destination and
 
 A deal records the sides, their profit shares and who controls each application account. Each round keeps its own ratios. The site records funding transfers, applications, allotment or release, share sales, fees, finalisation and settlement. It also supports cancellation in eligible states. The round distinguishes the funder, the person who received the sale proceeds and the person entitled to profit. Until finalisation the unallocated gain stays out of the host’s realised profit. Settlement separates returned principal from profit even when they are paid in one transfer. [Deal implementation](../../src/server/deals.ts) · [Deal screens](../../src/ui/deals.tsx)
 
-In the local test, the other side funds ₹6,000. A sale brings ₹6,805 gross and incurs a ₹5 fee. The ₹800 gain is shared equally. The host recognises ₹400 and owes the other side ₹6,400 including principal. Recording payment clears that balance. A linked person can inspect the portion of the deal shared with them and acknowledge or dispute events. If they opt into copies, the site offers drafts for review in their chosen book. Automatic creation of the matching deal and revisions to a completed round are outstanding. [Test transaction](../../tests/e2e/workspace.mjs) · [Proposed correction example](NEXT-STEPS.md#correcting-a-completed-ipo-round)
+In the local test, the other side funds ₹6,000. A sale brings ₹6,805 gross and incurs a ₹5 fee. The ₹800 gain is shared equally. The host recognises ₹400 and owes the other side ₹6,400 including principal. Recording payment clears that balance. A linked person can inspect the portion of the deal shared with them and acknowledge or dispute events. If they opt into copies, the site offers drafts for review in their chosen book. Completed rounds now support revisions to sale proceeds, sale fees and round charges. Both partners can inspect the original and corrected figures. The first recipient preview creates the matching deal and round, with the recipient’s side marked as their own. Each local posting and subsequent correction needs confirmation. [Test transaction](../../tests/e2e/workspace.mjs) · [Proposed correction example](NEXT-STEPS.md#correcting-a-completed-ipo-round)
 
 ### Profit, approvals and corrections
 
 The split preview supports realised profit alone or realised plus unrealised gains. It calculates **equal**, **contributed capital**, **time-weighted contributions**, **ownership units** or **custom percentages**. Integer allocation assigns the last paise deterministically. Date ranges, eligible members, the opening difference and earlier splits affect whether a split can proceed. The tests preview all five methods on ₹535.75 and post a custom 75/25 split after approval. [Split implementation](../../src/server/profit.ts) · [Calculation reference](../technical/reference/money-engine.md)
 
-The system retains original postings. Supported corrections create linked records for an amendment, reversal or restoration. A corrected or restored entry can be corrected again. Valuations can be superseded or voided. A sensitive change or a correction in a locked split period can require another partner’s vote. The tests amend ₹15.75 income to ₹16.00, a net change of ₹0.25. Each workflow has specific supported actions. A settled IPO requires the revision workflow described in the roadmap. [Corrections](../../src/server/corrections.ts) · [Approval and posting](../../src/server/commands.ts)
+The system retains original postings. Supported corrections create linked records for an amendment, reversal or restoration. A corrected or restored entry can be corrected again. Valuations can be superseded or voided. A sensitive change or a correction in a locked split period can require another partner’s vote. The tests amend ₹15.75 income to ₹16.00, a net change of ₹0.25. Each workflow has specific supported actions. For a settled IPO sale or charge, use the revision action under Joint deals. [Corrections](../../src/server/corrections.ts) · [Approval and posting](../../src/server/commands.ts)
 
 ### Checks, spreadsheets and the English assistant
 
@@ -83,4 +85,4 @@ The English assistant recognises common income, spending, transfer, contribution
 
 ## What still needs evidence
 
-Both partners still need to try these workflows against their own expectations. Local browser and database checks use fictional data. Physical phone installation and push, hosted email, Google sign-in, private cloud storage and recovery from an actually published backup need their own rehearsals. The proposed build order begins with your local feedback and identifies the next three known implementation gaps. [Verification record](ENGINEERING.md#verification-record) · [Next build and owner checklist](NEXT-STEPS.md)
+Both partners still need to try these workflows against their own expectations. Local browser and database checks use fictional data. Physical phone installation and push, hosted email, Google sign-in, private cloud storage and recovery from an actually published backup need their own rehearsals. On partnership Home, **Allocated profit** lets each partner choose how much to retain or withdraw and track approved payments. The next build is the cross-partnership personal Home summary. Partner feedback follows the build. [Verification record](ENGINEERING.md#verification-record) · [Next build and owner checklist](NEXT-STEPS.md)

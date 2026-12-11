@@ -10,12 +10,14 @@ const queries={
  Sections:"select id,name,type,currency,quantity_unit,holder_name from app.sections where book_id=$1",
  Purposes:"select id,name,target_minor from app.purposes where book_id=$1",
  Timeline:"select t.id,k.label,t.kind,t.happened_on::text,t.seq,t.amount_minor,t.is_reversed from app.timeline t left join app.entry_kinds k on k.code=t.kind where t.book_id=$1 order by seq",
- Lines:"select e.occurred_on::text,l.entry_id,l.line_no,a.label,l.section_id,l.member_id,l.purpose_id,l.loan_id,l.amount_minor,l.quantity from app.entry_lines l join app.entries e on e.id=l.entry_id join app.account_codes a on a.code=l.account where l.book_id=$1 order by e.seq,l.line_no",
- Values:"select section_id,as_of::text,value_minor,quantity,label,note from app.valuations where book_id=$1",
+ Lines:"select e.occurred_on::text,l.entry_id,l.line_no,a.label,l.section_id,l.member_id,l.purpose_id,l.loan_id,b.currency as book_currency,l.amount_minor,l.quantity,l.native_currency,l.native_minor,l.fx_rate,l.value_delta as movement_minor,case when l.movement_native_abs is not null then sign(l.value_delta)::bigint*l.movement_native_abs end as native_movement_minor,l.movement_fx_rate,e.link_id,e.payout_split_id from app.entry_lines l join app.entries e on e.id=l.entry_id join app.account_codes a on a.code=l.account join app.books b on b.id=l.book_id where l.book_id=$1 order by e.seq,l.line_no",
+ Values:"select v.id,v.section_id,v.as_of::text,b.currency as book_currency,v.value_minor,case when v.native_minor is not null then s.currency end as native_currency,v.native_minor,v.fx_rate,v.quantity,v.label,v.note,v.supersedes_id from app.valuations v join app.sections s on s.id=v.section_id join app.books b on b.id=v.book_id where v.book_id=$1 order by v.seq",
  Loans:"select id,borrower_party_id,principal_minor,disbursed_on::text,status from app.loans where book_id=$1",
  LoanEvents:"select loan_id,kind,occurred_on::text,principal_minor,interest_minor from app.loan_events where book_id=$1",
  Deals:"select id,name,status from app.deals where book_id=$1",
  Rounds:"select id,deal_id,name,status,opened_on::text from app.deal_rounds where book_id=$1",
+ DealRevisions:"select r.name as round,x.occurred_on::text as effective_on,c.preview#>>'{deal,revision,number}' as revision,c.payload->>'note' as reason,p.proceeds_minor as old_gross_minor,x.proceeds_minor as gross_minor,p.charges_minor as old_fee_minor,x.charges_minor as fee_minor from app.deal_proceeds x join app.deal_proceeds p on p.id=x.reverses_id join app.commands c on c.id=x.revision_command_id join app.deal_rounds r on r.id=x.round_id where x.book_id=$1 order by x.created_at,x.id",
+ SplitChoices:"select split_id,member_id,from_on::text,to_on::text,amount_minor,choice,choice_at,requested_minor,paid_minor from app.split_choices where book_id=$1 order by to_on,member_id",
  Splits:"select id,from_on::text,to_on::text,method,basis,amount_minor,status from app.profit_splits where book_id=$1",
  Approvals:"select id,command_id,action,status,created_at from app.approvals where book_id=$1",
  Issues:"select id,title,kind,status,amount_minor from app.issues where book_id=$1",
@@ -31,15 +33,16 @@ export async function exportBook(db:Connection,book:string,format:string){
  const {rows:[currency]}=await db.query("select decimals from app.currencies c join app.books b on b.currency=c.code where b.id=$1",[book]);
  if(!currency)throw new HttpError(404,"NOT_FOUND");
  if(!(await db.query("select app.hit_limit($1,3600,10) ok",["export:"+book])).rows[0].ok)throw new HttpError(429,"RATE_LIMIT");
+ const nativeDecimals=new Map((await db.query("select code,decimals from app.currencies")).rows.map(r=>[r.code,r.decimals]));
  const files:Record<string,Uint8Array>={},sheets=[];
  for(const [name,sql] of Object.entries(queries)){
   const result=await db.query(sql,[book]),cols=result.fields.map(f=>f.name);
   const money=cols.filter(c=>name==="Summary"||c.endsWith("_minor")||name==="Members"&&c!=="full_name");
-  const data=[[...cols,...money.map(c=>c+"_decimal")],...result.rows.map(r=>[...cols.map(c=>value(r[c])),...money.map(c=>r[c]==null?"":decimalAmount(r[c],currency.decimals))])];
+  const data=[[...cols,...money.map(c=>c+"_decimal")],...result.rows.map(r=>[...cols.map(c=>value(r[c])),...money.map(c=>r[c]==null?"":decimalAmount(r[c],c.startsWith("native_")?nativeDecimals.get(r.native_currency):currency.decimals))])];
   if(format==="xlsx")sheets.push({sheet:name,data:data.map(r=>r.map(v=>({type:String,value:v})))});
   else files[name+".csv"]=strToU8(data.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(",")).join("\r\n"));
  }
- files["README.txt"]=strToU8("Monetary columns have exact minor units and matching decimal columns in the book currency. Rows marked reversed remain part of the audit history.");
+ files["README.txt"]=strToU8("Monetary columns have exact minor units and matching decimal columns. Native columns use the section currency. Rates are book currency per native unit. Rows marked reversed remain part of the audit history.");
  const filename="war-machine-"+(format==="xlsx"?"ledger.xlsx":"ledger.zip");
  const bytes=format==="xlsx"?await writeXlsx(sheets).toBuffer():zipSync(files,{level:3});
  return new Response(new Uint8Array(bytes),{headers:{"Content-Type":format==="xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/zip","Content-Disposition":'attachment; filename="'+filename+'"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});

@@ -1,8 +1,8 @@
 # Next build and owner checklist
 
-**10 December 2026** · [Current website and screen guide](README.md) · [Engineering and verification](ENGINEERING.md)
+**11 December 2026** · [Current website and screen guide](README.md) · [Engineering and verification](ENGINEERING.md)
 
-**Next action for the partners.** Walk through the local demo and give feedback on the screens and money flows you use most. **First proposed coding task.** Add a way to correct a finalised or settled IPO round. Doing this in the host book first gives the later matching deal in the other book a stable revision to follow. This order is a proposal. Your suggestions can change the first milestone.
+**Next coding phase.** Build the personal Home summary across partnerships, with totals grouped by currency and a needs-attention list. Then complete holding groups, timeline filters and custody choices for moved physical assets. Each partner can now choose how much allocated profit to retain or withdraw on the partnership Home screen. [Payout walkthrough](ENGINEERING.md#profit-choices-and-payouts)
 
 ## Bring your suggestions to the local review
 
@@ -24,7 +24,7 @@ I would turn the notes into a list grouped by workflow, link each to the current
 
 ### A concrete acceptance example
 
-The current end-to-end test supplies the original transaction. The corrected column is a **proposed test**. The other side provided all ₹6,000 of application capital, and each side is entitled to half the gain. The original ₹6,400 settlement was actually paid. A later broker statement corrects the **gross sale receipt** down by ₹100, with the same fee. [Original test](../../tests/e2e/workspace.mjs)
+The current end-to-end test supplies the original transaction. The corrected column is the expected result in the two-partner integration test. The other side provided all ₹6,000 of application capital, and each side is entitled to half the gain. The original ₹6,400 settlement was actually paid. A later broker statement corrects the **gross sale receipt** down by ₹100, with the same fee. [Original test](../../tests/e2e/workspace.mjs)
 
 | Amount | As first recorded | After correction |
 |---|---:|---:|
@@ -40,41 +40,50 @@ The current end-to-end test supplies the original transaction. The corrected col
 
 The sale correction reduces recorded sale cash by ₹100 and reduces the host’s profit by ₹50. The other ₹50 is recoverable because the host already paid it out. The corrected preview must distinguish the sale receipt from the settlement transfer. A subsequent receipt of the ₹50 would be a separate event. A different test should cover a round where settlement has been calculated but no payment has happened.
 
-### Implementation sequence and completion checks
+### Implemented workflow
 
-| Step | Work to build | What must be observable locally |
-|---|---|---|
-| 1. Specify the revision | Trace deal facts, finalisation, settlements, bank postings, frozen ratios and linked draft offers. Define which original facts are being reversed and how an actual payment carries forward. | Original, revised and difference columns agree for the example above. Cover a loss, a partial settlement, an unpaid settlement and a locked period. |
-| 2. Add the database and command changes | Extend the existing schema with an additive migration where needed. Reverse settlement accounting, reverse finalisation, correct the underlying facts, then finalise the next revision. Preserve the real transfer when reconciling the new obligations. | Original entries and votes remain readable. A failed or repeated confirmation leaves one consistent revision. Older rounds remain readable and correctable. |
-| 3. Build the partner workflow | Put the action on the round. Show old and new values, the reason, who owes whom, any locked-period effect, and the vote or confirmation needed. | Both members can trace the change in the round and timeline. A declined or stale preview leaves the prior round in effect. |
-| 4. Verify across books and dates | Add focused calculation, PostgreSQL and two-session browser cases. Re-run the existing settlement, split, privacy, export and restore checks on synthetic data. | No duplicate movements, balanced postings, unchanged private-book visibility and correct balances before and after the correction date. The other side’s scoped view shows the revised outcome. |
+Open **Joint deals**, expand the completed round’s **corrections**, select the sale or charge and enter the corrected amounts, effective date and reason. Review the old and new gross, fee, shares, transfers and outstanding balance, then obtain approval. Corrections take effect on or after the round’s latest activity. The original fact and prior outcome revisions remain available. The ledger posts the net change on the effective date and carries actual settlement transfers forward. A later repayment is a separate settlement. Re-entering allotments, quantities or funding sides is outside this amount-correction workflow.
 
-Use **GPT-6.2 Astra with high reasoning** or **Claude Opus** for this phase. Ledger reversals, locked periods and historical reporting must agree across several records. The existing [corrections service](../../src/server/corrections.ts), [deal schema](../../db/migrations/08_deals.sql) and [deal UI](../../src/ui/deals.tsx) are the starting points.
+### Where to verify the implementation
 
-## Build order after the feedback review
+| Part | Evidence |
+|---|---|
+| Revision and settlement | Migration 26 retains each version of the corrected fact. A view computes current profit and principal outstanding from the latest outcome and actual transfers. [Database migration](../../db/migrations/26_deal_revisions.sql) |
+| Ledger and approvals | The server checks the effective date and the selected version, uses the round’s frozen ratios, previews any change to amounts held for another side and requires a vote. [Revision calculation](../../src/server/deal-revisions.ts) |
+| User workflow | Both partners can read the revision reason and amounts under Joint deals. Book exports include a DealRevisions sheet or CSV. [Deal screen](../../src/ui/deals.tsx) · [Exports](../../src/server/exports.ts) |
+| Regression coverage | Tests cover the ₹6,400 payment, an overpayment, a partial return, an unpaid loss, repeated corrections, declined approval, a competing preview and the linked side’s restricted view. [Calculations](../../tests/domain/deal-revision.test.ts) · [Browser and API scenarios](../../tests/e2e/workspace.mjs) |
+
+## Matching deals in the recipient’s book
+
+In **Joint deals → Copies for my books**, a linked participant selects their destination book. New round events arrive as offers. **Include earlier IPO events** retrieves available source history when the participant connects midway. The destination book needs the same currency and an opening date covering the events to be posted.
+
+1. Open the earliest event for the round and select **Preview in my book**. Choose the recipient’s own bank for a local cash movement. On the first application for a source account, the recipient can select an existing application account in their book or create a local label. Later rounds reuse the mapping.
+2. The first successful preview creates the local deal and round, marks the recipient’s side as their own and copies the frozen sharing ratios in their original order. The preview has no effect on balances.
+3. **Confirm this copy** posts the local entry or sends it for the normal partnership approval. Decline leaves balances intact. **Reconsider this event** makes it available again. Later events rely on earlier confirmed events in that round.
+4. A host correction arrives as another offer. It revises the corresponding local fact after confirmation. A repeated confirmation returns the existing result. The two books retain separate banks, approvals and histories.
+
+The two-book test starts with a ₹6,000 transfer, returns ₹6,400, then revises the recipient’s gain from ₹400 to ₹350. A later ₹25 return and a second correction leave a ₹375 gain. [Recipient workflow](../../src/server/mirror.ts) · [Database migration](../../db/migrations/27_mirror_deals.sql) · [Browser and API test](../../tests/e2e/workspace.mjs)
+
+## Remaining build order
 
 | Proposed phase | Deliverable and dependencies | Acceptance evidence | Suggested development model |
 |---|---|---|---|
-| Local review and agreed screen changes | Review both partners’ notes, identify the first changes and keep the two-person local demo usable. Independent presentation fixes can proceed without waiting for IPO work. | Each accepted suggestion has a screen, an expected outcome and a two-partner check where applicable. | GPT-6.2 Sol medium or Claude Sonnet for screen and form work |
-| Completed IPO corrections | Implement the host-book revision workflow above. | Two sessions reproduce the corrected ₹6,350 entitlement and ₹50 due back, including a retry and a locked-period case. | GPT-6.2 Astra high or Claude Opus |
-| Matching deal in the recipient’s book | Extend today’s opt-in linked drafts. Create a corresponding deal/round in the chosen book with the sides reversed. Map local accounts, handle later host revisions, and tie an offer to its source event. | One offer per source event and revision. Accepting uses the recipient’s selected accounts. Ignoring or declining leaves the recipient’s ledger untouched. Neither book exposes private bank accounts. | GPT-6.2 Astra high or Claude Opus |
-| Native-currency entries and valuations | Expose the ledger’s native amount, currency and exchange rate in entry, valuation and correction forms. Store the user-entered rate, show converted book amounts and extend exports. | Reproduce conversion and rounding at currency precision. A later rate leaves old postings reproducible. Same-currency books and pre-existing records still work. | GPT-6.2 Astra high for the ledger and Claude Opus as an alternative. GPT-6.2 Sol medium or Sonnet for the forms. |
-| Remaining product-plan workflows | Review the gaps below against partner feedback. Implement the agreed items through their normal screens. | A partner can carry out each agreed action on a narrow screen and verify its effect on the book. | GPT-6.2 Sol medium or Sonnet for UI. GPT-6.2 Astra high or Opus for permission or accounting changes. |
+| Remaining product-plan workflows | Build the personal Home summary and the holdings and timeline workflows below. | A partner can carry out each agreed action on a narrow screen and verify its effect on the book. | GPT-6.2 Sol medium or Sonnet for UI. GPT-6.2 Astra high or Opus for permission or accounting changes. |
 | Local release rehearsal | Run the compiler, build, domain/database/browser suites and encrypted restore. Test both partners’ ordinary journeys with fictional data and capture unresolved discrepancies. | Agreed balances from both accounts, repeatable tests, a readable restored receipt and matching ledger watermarks. | GPT-6.2 Sol for interaction changes and GPT-6.2 Astra high or Opus for recovery review |
+| Local review and agreed screen changes | Review both partners’ notes, identify the first changes and keep the two-person local demo usable. Independent presentation fixes can proceed without waiting for IPO work. | Each accepted suggestion has a screen, an expected outcome and a two-partner check where applicable. | GPT-6.2 Sol medium or Claude Sonnet for screen and form work |
 | Private staging and owner acceptance | After the partners decide to go online, connect the chosen accounts, run the staging checker, rehearse a migration and test the devices and inboxes. | Both partners verify access, privacy, delivery and installation. An owner retrieves and decrypts a published private backup. The free-tier suitability decision is recorded before release. | GPT-6.2 Sol medium or Sonnet for setup, GPT-6.2 Astra high or Opus for release review |
 
 These are **development** models. The application computes money in code and PostgreSQL. Optional hosted English interpretation has a separate Groq configuration. For original phase numbering, the existing plan assigns phase 0 to providers, 1A to ledger and recovery, 1B to forms and access, 2 to loans and IPOs, 3 to splits and spreadsheets, 4 to English interpretation, 5 to sharing, and 6 to installation and release. Phase 4 recommends GPT-6.2 Sol high or Sonnet. Provider work follows local acceptance at the partners’ request. [Original build-phase table](../../README.md#build-phases)
 
 ### Other product-plan items to track
 
-The three named engineering gaps are the clearest unfinished money workflows. The original specifications also describe screen details beyond the current interface. The following examples give the partner review specific places to look.
+The remaining screen work is listed below. Native-currency entries, valuation corrections and exports are available for the local review. [Currency walkthrough](ENGINEERING.md#native-currency-walkthrough)
 
 | Product area | Current evidence | Remaining work to confirm or build |
 |---|---|---|
 | Personal Home and partnership dashboard | Home shows the selected book, its totals, holdings, partner capital and recent activity. | Review the specified cross-partnership personal summary, needs-attention list, purpose targets and current-period versus all-time performance. [Screen requirements](../../PLANNING.md#84-what-each-main-screen-shows) |
 | Holdings and timeline | Holdings include cost, value, quantity and holder where applicable. Timeline paginates records and shows attachments and correction actions. | Review user-defined holding groups, section performance, timeline filters by section/person/type/date and the expanded posting history. [Screen implementation](../../src/ui/book-panels.tsx) |
 | Custody after a move | The destination receives the physical quantity and unit. Its optional custodian field starts empty even when the source names a holder. | Decide what the other book should show when the physical holder stays the same or changes. Add that choice to the move preview and test it in both directions. [Move implementation](../../src/server/moves.ts) |
-| Profit after allocation | Five methods preview through the website. PostgreSQL has a member split-choice function, exercised by a database test. | Expose and verify each member’s retain/withdraw choice through the website. Verify the payout as a separate cash posting. [Database actions](../../db/migrations/14_actions.sql) · [Database scenario](../../tests/database/paths.test.mjs) |
 | Real communications and app installation | Local email capture, consent-based assistant, notification preferences, service worker and offline screen exist. | Test hosted delivery to both inboxes, Google consent, provider failure behaviour, installation and push on the actual phones. [Staging checker](../../scripts/staging-check.mjs) |
 | Full design acceptance | The plan supplies the complete requirement list, worked example and database dictionary. | Reconcile the remaining screen and role details against the plan as each area is reviewed. Record the UI action or tested result for each item accepted. [Design coverage index](../technical/24-plan-coverage.md) |
 
@@ -93,4 +102,4 @@ The plan explicitly leaves member exit and final settlement, stronger electronic
 | For recovery | Generate an age identity on your device. Keep two offline copies of the private identity and give only its public recipient to the backup job. Authorise a token limited to the private backup repository. Enable backups after the staging setup and verify you can decrypt a retrieved backup. Keep the monthly encrypted copy and repeat the quarterly restore drill. | Encrypted full/delta backup, retention and restore tools, a masked rehearsal, and verification of ledger totals and file hashes. [Operator instructions](../../README.md#verification) |
 | Before making the private deployment official | Test both real devices and inboxes, check the opening book against the agreed records, confirm private access and sign off together. | Staging checks for restricted roles, unsigned access, indexing headers, SMTP, storage privacy and configured AI services. Human acceptance covers delivery, device behaviour and the real opening figures. |
 
-For this next local phase, the only input needed from you is your feedback. Account creation, free-tier eligibility checks, real financial data and secret entry belong to the later stages shown above.
+The remaining local workflows can use fictional local accounts. The partners will give feedback after the build phases. Account creation, free-tier eligibility checks, real financial data and secret entry belong to the later stages shown above.

@@ -1,4 +1,6 @@
 export const fields = {
+  payoutSplit:["Profit allocation","payoutSplit"],
+  proceeds:["Sale or round charge","proceeds"], grossMinor:["Correct gross proceeds (zero for a round charge)","zeroMoney"],
   occurredOn:["Date","date"], amountMinor:["Amount","money"], principalMinor:["Principal","zeroMoney"],
   interestMinor:["Interest","zeroMoney"], costMinor:["Cost remaining","zeroMoney"], valueMinor:["Current value","zeroMoney"],
   bank:["Bank or cash account","bank"], otherBank:["Destination account","bank"], purpose:["Purpose","purpose"],
@@ -24,7 +26,7 @@ export const commands:Record<string,Definition> = {
  "setup.classify_difference":{label:"Classify opening difference",required:["amountMinor","direction","note"]},
  "member.contribute":{label:"Member contribution",required:["member","bank","amountMinor"],optional:["purpose"]},
  "member.withdraw":{label:"Capital withdrawal",required:["member","bank","amountMinor"],optional:["purpose"]},
- "member.payout":{label:"Profit payout",required:["member","bank","amountMinor"],optional:["purpose"]},
+ "member.payout":{label:"Profit payout",required:["member","bank","amountMinor"],optional:["purpose","payoutSplit"]},
  "member.out_of_pocket":{label:"Out-of-pocket expense",required:["member","amountMinor","treatment"]},
  "member.reimburse":{label:"Reimburse a partner",required:["member","bank","amountMinor"],optional:["purpose"]},
  "member.owed_to_contribution":{label:"Convert reimbursement to capital",required:["member","amountMinor"]},
@@ -58,6 +60,7 @@ export const commands:Record<string,Definition> = {
  "deal.result":{label:"Record IPO allotment",required:["round","application","outcome"],optional:["costMinor","shares","bank"]},
  "deal.sale":{label:"Sell allotted shares",required:["round","application","side","shares","amountMinor"],optional:["bank","feeMinor"]},
  "deal.charge":{label:"IPO round charge",required:["round","side","amountMinor"],optional:["bank","purpose"]},
+ "deal.revise":{label:"Correct completed IPO sale or charge",required:["round","proceeds","grossMinor","feeMinor","note"]},
  "deal.finalise":{label:"Finalise IPO round",required:["round"]},
  "deal.settle":{label:"Settle an IPO round",required:["round","fromSide","toSide","principalMinor","profitMinor"],optional:["bank"]},
  "deal.cancel":{label:"Cancel an IPO round",required:["round","note"]},

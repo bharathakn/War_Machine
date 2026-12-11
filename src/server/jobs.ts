@@ -6,7 +6,7 @@ import {jobsPool} from "./db";
 import {appUrl,deliverEmail} from "./auth";
 import {HttpError} from "./http";
 import {object} from "./storage";
-import {dueState} from "@/domain/money/engine.mjs";
+import {scheduledLoans} from "./scheduled-loans";
 
 export function authorizeJob(header:string|null){
  const secret=process.env.CRON_SECRET;
@@ -21,14 +21,8 @@ export function pushEndpoint(value:string){
  }catch{return false;}
 }
 async function remind(db:Connection){
- const {rows:loans}=await db.query(`select l.*,t.base_principal_minor,t.effective_on::text as effective,t.term_months,t.interest_basis,t.rate_ppm,t.fixed_interest_minor,t.style,t.emi_method,t.due_on::text due,
-  app.book_today(l.book_id)::text today,m.user_id as manager,p.linked_user_id as borrower
-  from app.loans l join lateral(select * from app.loan_terms where loan_id=l.id order by version desc limit 1)t on true
-  join app.book_members m on l.manager_member_id=m.id join app.parties p on p.id=l.borrower_party_id where l.status in ('active','principal_only')`);
- for(const l of loans){
-  const {rows:paid}=await db.query("select e.occurred_on::text as on,e.principal_minor,e.interest_minor from app.loan_events e where e.loan_id=$1 and e.kind='payment' and e.occurred_on >= $2 and not exists (select 1 from app.loan_events rev where rev.reverses_id=e.id)",[l.id,l.effective]);
-  const {rows:waived}=await db.query("select due_on::text as on,component from app.loan_waivers where loan_id=$1",[l.id]);
-  const state=dueState({principal:BigInt(l.base_principal_minor),effectiveOn:l.effective,basis:l.interest_basis,style:l.style,method:l.emi_method,ratePpm:l.rate_ppm,fixed:BigInt(l.fixed_interest_minor??0),termMonths:l.term_months,dueOn:l.due,principalOnly:l.status==="principal_only"},paid.map(e=>({on:e.on,principal:BigInt(e.principal_minor),interest:BigInt(e.interest_minor)})),waived.map(w=>({on:w.on,component:w.component})),l.today);
+ for(const l of await scheduledLoans(db,false)){
+  const state=l.state;
   await db.query("update app.loans set next_due_on=$2 where id=$1 and next_due_on is distinct from $2",[l.id,state.next]);
   const key="overdue:"+l.id;
   if(state.overdue&&state.next)await db.query("insert into app.issues(book_id,kind,subject_kind,subject_id,title,dedupe_key) values($1,'overdue','loan',$2,'Loan repayment overdue',$3) on conflict do nothing",[l.book_id,l.id,key]);

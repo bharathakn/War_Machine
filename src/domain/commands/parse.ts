@@ -22,6 +22,13 @@ export function parsePayload(type:string, raw:unknown):Payload {
     else validator=z.uuid();
     shape[key]=required.includes(key)?validator:validator.optional();
   }
+  if (!type.startsWith("loan.")&&!type.startsWith("deal.")&&
+      (["bank","hold","asset","valuation"].some(k=>Object.hasOwn(shape,k))||type==="entry.amend"))
+    shape.fx=z.string().min(2).max(1800).optional();
+  if(type==="money.transfer"){
+    shape.differenceKind=z.enum(["gain","charge"]).optional();
+    shape.differenceMinor=z.string().regex(/^[1-9]\d{0,15}$/).refine(s=>BigInt(s)<=1000000000000000n).optional();
+  }
   const p=z.strictObject(shape).parse(raw) as Payload;
   if(type==="loan.give" || type==="setup.opening_loan"||type==="loan.change_terms"){
     if((p.basis.startsWith("percent")!==!!p.ratePpm)||(p.basis.startsWith("fixed")!==!!p.fixedMinor)||

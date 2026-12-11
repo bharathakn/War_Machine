@@ -6,12 +6,14 @@ import {derive,type Recipe,type Line} from "@/domain/commands/recipes";
 import {parsePayload} from "@/domain/commands/parse";
 import {correctionRecipe,correctable} from "./corrections";
 import {dealRecipe,recordDeal,type DealFact} from "./deals";
+import {applyCurrency,checkNativeBalances} from "./fx";
 import {physicalQuantity,checkQuantityHistory} from "./physical";
 import {payTo} from "./payment-methods";
 import {offerCopies} from "./linked";
 import {fundingRecipe} from "./funding";
 import {reopenPlan,postReopen,type ReopenPlan} from "./reopen";
 import {createLoan,changeTerms} from "./loans";
+import {payoutSplit} from "./payouts";
 import {calculateSplit} from "./profit";
 import {HttpError} from "./http";
 
@@ -61,14 +63,24 @@ async function preview(db:Connection,book:string,id:string,type:string,p:Payload
    recipe={kind:"profit_split",lines:lines.filter(l=>BigInt(l.amount_minor)!==0n),approval:"profit_split"};
  } else if(type.startsWith("entry.")){
   const change=await correctionRecipe(db,book,type,p);recipe=change;second=change.second;
- } else if(type.startsWith("deal.")){const d=await dealRecipe(db,book,id,type,p);recipe=d.recipe;deal=d.fact;} else if(["loan.change_manager","loan.change_terms","loan.waive_due"].includes(type))recipe={kind:type,lines:[]};
+ } else if(type.startsWith("deal.")){const d=await dealRecipe(db,book,id,type,p);recipe=d.recipe;deal=d.fact;originalDate=deal.revision?.originalOn;} else if(["loan.change_manager","loan.change_terms","loan.waive_due"].includes(type))recipe={kind:type,lines:[]};
  else recipe=await fundingRecipe(db,book,id,type,p,outstanding)??derive(type,p,id,outstanding);
+ if(!type.startsWith("entry."))await applyCurrency(db,book,type,p,recipe);
+ if(type==="money.transfer"&&(p.differenceKind||p.differenceMinor)){
+  const local=recipe.lines.filter(l=>!l.native_currency);
+  if(local.length!==1||!p.differenceKind||!p.differenceMinor)throw new HttpError(422,"CONVERSION_DIFFERENCE_REQUIRES_ONE_BOOK_CURRENCY_BANK");
+  const charge=p.differenceKind==="charge";
+  const difference=BigInt(p.differenceMinor)*(charge?-1n:1n);
+  if((BigInt(local[0].amount_minor)+difference)*BigInt(local[0].amount_minor)<=0n)throw new HttpError(422,"INVALID_NET_TRANSFER");
+  second={kind:charge?"charge":"other_income",lines:[{...local[0],amount_minor:String(difference)},{account:charge?"spending":"other_income",amount_minor:String(-difference)}]};
+ }
  await physicalQuantity(db,book,type,p,recipe);
  const locked=!!b.locked && (p.occurredOn<=b.locked||!!originalDate&&originalDate<=b.locked);
  const effects=recipe.lines.map(l=>({...l,kind:recipe.kind,occurred_on:p.occurredOn}));
  if(reopen)for(const row of reopen.postings)effects.push(...row.lines.map(l=>({...l,kind:row.kind,occurred_on:row.on})));
  if(second)effects.push(...second.lines.map(l=>({...l,kind:second.kind,occurred_on:p.occurredOn})));
  await checkQuantityHistory(db,effects);
+ await checkNativeBalances(db,book,effects);
  const sections=[...new Set([...effects.map(l=>l.section_id),...(recipe.values??[]).map(v=>v.section_id)].filter(Boolean))];
  if(sections.length&&(await db.query("select id from app.sections where id=any($1::uuid[]) and book_id=$2 and archived_at is null",[sections,book])).rowCount!==sections.length)throw new HttpError(422,"SECTION_UNAVAILABLE");
  const bankIds=[...new Set(effects.filter(l=>l.account==="cash").map(l=>l.section_id!))];
@@ -89,16 +101,25 @@ async function preview(db:Connection,book:string,id:string,type:string,p:Payload
   const {rows:[v]}=await db.query("select cost from app.section_values($1,$2) where section_id=$3",[book,p.occurredOn,p.asset]);
   if(!v || BigInt(p.principalMinor)>BigInt(v.cost))throw new HttpError(422,"EXCEEDS_REMAINING_COST");
  }
- return {title:commands[type].label,kind:recipe.kind,effects,values:recipe.values??[],approval:recipe.approval??(locked?"locked_change":null),locked,after,split,deal,reopen,selectedPayment,secondKind:second?.kind,outstanding:String(outstanding),details:p};
+ const allocation=await payoutSplit(db,book,id,p,effects);
+ return {allocation,title:commands[type].label,kind:recipe.kind,effects,values:recipe.values??[],approval:recipe.approval??(locked?"locked_change":null),locked,after,split,deal,reopen,selectedPayment,secondKind:second?.kind,outstanding:String(outstanding),details:p};
 }
 type Preview=Awaited<ReturnType<typeof preview>>;
-export async function makeDraft(db:Connection,user:string,book:string,id:string,type:string,raw:unknown,importRow?:string,linkedId?:string){
+export async function makeDraft(db:Connection,user:string,book:string,id:string,type:string,raw:unknown,importRow?:string,linkedId?:string,mirror=false){
  const p=parsePayload(type,raw);
  if(importRow&&linkedId)throw new HttpError(422,"INVALID_SOURCE");
  const sourceKey=importRow?"import:"+importRow:linkedId?"reviewed:"+linkedId:null;
  await db.query("select app.lock_book($1)",[book]);
  const {rows:[old]}=await db.query("select id,type,actor_id,status,source_key,preview,preview_hash,payload=$2::jsonb same from app.commands where book_id=$1 and id=$3",[book,JSON.stringify(p),id]);
- if(old){if(!old.same||old.actor_id!==user||old.type!==type||old.source_key!==sourceKey)throw new HttpError(409,"ID_REUSED");return old;}
+ if(old){
+  if(old.actor_id!==user||old.type!==type||old.source_key!==sourceKey)throw new HttpError(409,"ID_REUSED");
+  if(old.same)return old;
+  if(!mirror||old.status!=="draft")throw new HttpError(409,"ID_REUSED");
+  const v=await preview(db,book,id,type,p);
+  return (await db.query("update app.commands set payload=$2,preview=$3 where id=$1 returning id,status,preview,preview_hash",[id,JSON.stringify(p),JSON.stringify(v)])).rows[0];
+ }
+ if(type.startsWith("deal.")&&!mirror && (await db.query("select 1 from app.deal_rounds r join app.deals d on d.id=r.deal_id where r.id=$1 and d.mirror_of_side is not null",[p.round])).rowCount)
+  throw new HttpError(422,"USE_SOURCE_EVENT_OFFER");
  if(type.startsWith("entry.")){
   const entry=await correctable(db,book,p.entry);
   const {rows:[access]}=await db.query("select app.book_role($1) as role",[book]);
@@ -107,6 +128,7 @@ export async function makeDraft(db:Connection,user:string,book:string,id:string,
  }
  if(linkedId){
   const {rows:[offer]}=await db.query("select type,payload from app.commands where id=$1 and book_id=$2 and actor_id=$3 and source='linked' and status='draft'",[linkedId,book,user]);
+  if(offer?.type==="linked.deal_event"&&!mirror)throw new HttpError(422,"USE_MATCHING_DEAL_PREVIEW");
   if(!offer||offer.payload.type!==type||offer.payload.on!==p.occurredOn)throw new HttpError(409,"LINKED_DRAFT_UNAVAILABLE");
   if(offer.type!=="linked.deal_event"&&BigInt(offer.payload.amountMinor)!==(type==="loan.record_payment"?BigInt(p.principalMinor)+BigInt(p.interestMinor):BigInt(p.amountMinor)))throw new HttpError(422,"AMOUNT_MISMATCH");
  }
@@ -133,9 +155,9 @@ async function post(db:Connection,book:string,id:string,type:string,p:Payload,v:
   if(!effects.length)continue;
   const headline=effects.reduce((a,l)=>a+(BigInt(l.amount_minor)>0n?BigInt(l.amount_minor):0n),0n);
   const reverse=kind==="reversal"?p.entry:null,replace=p.entry&&!reverse?p.entry:null;
-  const {rows:[row]}=await db.query("insert into app.entries(book_id,kind,occurred_on,amount_minor,command_id,approval_id,note,verification,reverses_entry_id,replaces_entry_id,reason) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id",[book,kind,p.occurredOn,headline,id,approval,p.note,p.verification??"none",reverse,replace,p.entry?p.note:null]);entry=row.id;
+  const {rows:[row]}=await db.query("insert into app.entries(book_id,kind,occurred_on,amount_minor,command_id,approval_id,note,verification,reverses_entry_id,replaces_entry_id,reason,link_id,payout_split_id) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id",[book,kind,p.occurredOn,headline,id,approval,p.note,p.verification??"none",reverse,replace,p.entry?p.note:null,type==="money.transfer"&&v.secondKind?id:null,v.allocation]);entry=row.id;
   if(v.deal&&type==="deal.apply")await recordDeal(db,book,id,type,p,v.deal,entry);
-  for(const [i,l] of effects.entries())await db.query("insert into app.entry_lines(book_id,entry_id,line_no,account,amount_minor,section_id,purpose_id,member_id,value_delta,loan_id,funder_id,deal_id,side_id,round_id,application_id,quantity) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",[book,entry,i+1,l.account,l.amount_minor,l.section_id,l.purpose_id,l.member_id,l.value_delta,l.loan_id,l.funder_id,l.deal_id,l.side_id,l.round_id,l.application_id,l.quantity]);
+  for(const [i,l] of effects.entries())await db.query("insert into app.entry_lines(book_id,entry_id,line_no,account,amount_minor,section_id,purpose_id,member_id,value_delta,loan_id,funder_id,deal_id,side_id,round_id,application_id,quantity,native_minor,native_currency,fx_rate,movement_native_abs,movement_fx_rate) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)",[book,entry,i+1,l.account,l.amount_minor,l.section_id,l.purpose_id,l.member_id,l.value_delta,l.loan_id,l.funder_id,l.deal_id,l.side_id,l.round_id,l.application_id,l.quantity,l.native_minor,l.native_currency,l.fx_rate,l.movement_native_abs,l.movement_fx_rate]);
  }
  if(v.deal&&type==="deal.apply"&&!entry)await recordDeal(db,book,id,type,p,v.deal,null);
  if(p.correction){
@@ -143,7 +165,7 @@ async function post(db:Connection,book:string,id:string,type:string,p:Payload,v:
   if(!decided.rowCount)throw new HttpError(409,"CORRECTION_UNAVAILABLE");
  }
  if(v.deal&&type!=="deal.apply")await recordDeal(db,book,id,type,p,v.deal,entry);
- for(const val of v.values)await db.query("insert into app.valuations(book_id,section_id,as_of,value_minor,command_id,approval_id,label,supersedes_id,note,quantity) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",[book,val.section_id,val.as_of,val.value_minor,id,approval,p.verification??"none",val.supersedes_id,p.note,val.quantity]);
+ for(const val of v.values)await db.query("insert into app.valuations(book_id,section_id,as_of,value_minor,command_id,approval_id,label,supersedes_id,note,quantity,native_minor,fx_rate) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",[book,val.section_id,val.as_of,val.value_minor,id,approval,p.verification??"none",val.supersedes_id,p.note,val.quantity,val.native_minor,val.fx_rate]);
  if((newLoan||p.loan)&&!v.reopen){
   let event=type==="setup.opening_loan"?"opening":newLoan?"disbursed":"payment";
   if(type==="loan.pay_funder")event="funder_paid";
@@ -169,21 +191,22 @@ async function post(db:Connection,book:string,id:string,type:string,p:Payload,v:
    await db.query("select app.notify(reported_by,book_id,'payment.decided','{}','/workspace?tab=loans','report:'||id,array['email','push'],2::smallint) from app.loan_reports where id=$1",[p.report]);
   }
  }
- await offerCopies(db,id,type,p,v.effects,v.deal);
  if(v.split)await db.query("update app.profit_splits set status='locked',entry_id=$2,approval_id=$3 where id=$1",[id,entry,approval]);
  const {rows:[r]}=await db.query("update app.commands set status='posted',result=jsonb_build_object('entryId',$2::uuid) where id=$1 returning id,status,result",[id,entry]);
+ await offerCopies(db,id,type,p,v.effects,v.deal);
  await db.query("select app.notify(m.user_id,$1,'entry.recorded','{}'::jsonb,'/workspace','entry:'||$2::text||':'||m.id::text,'{}'::text[],3::smallint) from app.book_members m where m.book_id=$1 and m.status='active' and m.user_id<>app.current_user_id()",[book,id]);
  return r;
 }
 export async function confirm(db:Connection,user:string,book:string,id:string,hash:string) {
  await db.query("select app.lock_book($1)",[book]);
- const {rows:[c]}=await db.query("select id,type,actor_id,payload,preview,preview_hash,status,result from app.commands where id=$1 and book_id=$2",[id,book]);
+ const {rows:[c]}=await db.query("select id,type,actor_id,payload,preview,preview_hash,status,result,source_key from app.commands where id=$1 and book_id=$2",[id,book]);
  if(!c)throw new HttpError(404,"NOT_FOUND");
  if(c.type==="section.move")return (await import("./moves")).confirmMove(db,book,id,hash);
  if(c.type==="section.move.personal")throw new HttpError(409,"USE_PARTNERSHIP_APPROVAL");
  if(c.status==="draft" && c.actor_id!==user)throw new HttpError(403,"ONLY_AUTHOR_CONFIRMS");
  if(c.preview_hash!==hash)throw new HttpError(409,"PREVIEW_CHANGED");
  if(c.status==="posted")return {id,status:c.status,result:c.result};
+ if(c.type.startsWith("deal.")&&c.source_key?.startsWith("reviewed:")&&!(await db.query("select app.mirror_offer_active($1,$2) ok",[book,c.source_key.slice(9)])).rows[0].ok)throw new HttpError(409,"COPY_NO_LONGER_ACTIVE");
  if(!["draft","needs_approval"].includes(c.status))throw new HttpError(409,"COMMAND_CLOSED");
  const v=await preview(db,book,id,c.type,c.payload);
  const {rows:[match]}=await db.query("select preview=$2::jsonb same from app.commands where id=$1",[id,JSON.stringify(v)]);

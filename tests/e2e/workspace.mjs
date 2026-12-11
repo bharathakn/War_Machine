@@ -1,3 +1,6 @@
+import {verifyPersonalHome} from "./personal-home.mjs";
+import {verifyPayout} from "./payout.mjs";
+import {verifyCurrency} from "./currency.mjs";
 import {unzipSync,strFromU8} from "fflate";
 import {readSheet} from "read-excel-file/node";
 import assert from "node:assert/strict";
@@ -73,6 +76,7 @@ try{
  const inv=await ok(A.context,base+"/invitations","POST",{kind:"member",email:"partner_b@example.test"});
  await ok(B.context,"/api/v1/invitations/accept","POST",{id:inv.id});
  const day=(await database.query("select app.book_today($1)::text as day",[book])).rows[0].day;
+ await verifyCurrency({A,B,ok,response,origin,day,database});
  await ok(A.context,base,"PATCH",{startDate:day});
  const bank=await ok(A.context,base+"/sections","POST",{name:"Bank 1",type:"bank"});
  const data=await ok(A.context,base+"/workspace");
@@ -124,7 +128,9 @@ try{
  const report=(await ok(A.context,base+"/workspace")).reports[0];
  const paid=await draft("loan.record_payment",{loan:loan.id,bank:bank.id,report:report.id,principalMinor:"10000",interestMinor:"0"});
  await confirm(A.context,paid); await confirm(A.context,paid);
- const borrowerHistory=(await ok(C.context,"/api/v1/home")).shared[0];
+ const borrowerHome=await ok(C.context,"/api/v1/home");
+ assert.equal(borrowerHome.summary.totals.find(t=>t.currency==="INR").payable,"110000");
+ const borrowerHistory=borrowerHome.shared[0];
  assert.equal(borrowerHistory.reports.find(r=>r.id===report.id).status,"confirmed");
  assert.equal(borrowerHistory.reports.find(r=>r.id===withdrawn.id).status,"withdrawn");
  await ok(C.context,"/api/v1/shared-loans/"+loan.id+"/respond","POST",{kind:"acknowledged",eventId:borrowerHistory.events.find(e=>e.kind==="payment").id});
@@ -281,12 +287,145 @@ try{
  assert.equal((await database.query("select * from app.integrity_problems()")).rowCount,0);
  const excess=await response(A.context,base+"/commands","POST",{type:"loan.record_recovery",id:crypto.randomUUID(),payload:{loan:fund.id,bank:bank.id,occurredOn:day,amountMinor:"100"}});
  assert.equal(excess.status,422);
+ // The original transfer was real. Revising a settled round changes its entitlement only.
+ const beforeRevision=await ok(A.context,base+"/workspace");
+ const originalSale=beforeRevision.proceeds.find(x=>x.round_id===round.id&&x.kind==="sale");
+ const revisionInput={round:round.id,proceeds:originalSale.id,grossMinor:"670500",feeMinor:"500",note:"Broker corrected the gross receipt"};
+ const revised=await draft("deal.revise",revisionInput);
+ assert.equal(revised.preview.locked,true);
+ const partnerOutcome=revised.preview.deal.outcome.find(o=>o.id===them.id);
+ assert.equal(partnerOutcome.share,"35000");
+ assert.equal(partnerOutcome.paid,"640000");
+ assert.equal(partnerOutcome.remaining,"-5000");
+ const declined=await draft("deal.revise",{...revisionInput,note:"Declined proposed revision"});
+ const declinedRequest=await confirm(A.context,declined);
+ await ok(B.context,base+"/approvals/"+declinedRequest.approvalId+"/vote","POST",{previewHash:declined.preview_hash,decision:"declined"});
+ const stale=await draft("deal.revise",{...revisionInput,grossMinor:"660500"});
+ const transfers=await database.query("select count(*) n from app.deal_transfers where round_id=$1",[round.id]);
+ await A.page.goto(origin+"/workspace?tab=deals&book="+book);
+ await A.page.getByText(/IPO One · corrections/).click();
+ const correctSale=A.page.locator("details").filter({has:A.page.locator("summary").filter({hasText:/^Correct .*sale/})}).last();
+ await correctSale.locator("summary").first().click();
+ await correctSale.locator('[name="grossMinor"]').fill("6705");
+ await correctSale.locator('[name="note"]').fill("Broker statement preview");
+ await correctSale.locator('[name="occurredOn"]').fill(day);
+ await correctSale.getByRole("button",{name:"Preview entry"}).click();
+ await correctSale.getByText(/net entitlement ₹6,350/).waitFor();
+ await voted(revised);
+ assert.equal((await confirm(A.context,revised)).status,"posted");
+ assert.equal((await response(A.context,base+"/commands/"+stale.id+"/confirm","POST",{previewHash:stale.preview_hash})).status,409);
+ const afterRevision=await ok(B.context,base+"/workspace");
+ assert.equal(afterRevision.revisions[0].reason,revisionInput.note);
+ assert.equal(afterRevision.rounds.find(r=>r.id===round.id).status,"finalised");
+ assert.equal(BigInt(beforeRevision.totals.bank)-BigInt(afterRevision.totals.bank),10000n);
+ assert.equal(BigInt(beforeRevision.totals.realised)-BigInt(afterRevision.totals.realised),5000n);
+ assert.equal((await database.query("select count(*) n from app.deal_transfers where round_id=$1",[round.id])).rows[0].n,transfers.rows[0].n);
+ const otherRound=(await ok(C.context,"/api/v1/home")).deals[0].rounds.find(r=>r.id===round.id);
+ assert.equal(otherRound.proceeds.filter(p=>p.kind==="sale").length,1);
+ assert.equal(otherRound.outcome.find(o=>o.sideId===them.id).balance,"-5000");
+ const revisedSheet=await B.context.request.get(origin+base+"/export?format=csv");
+ assert.match(strFromU8(unzipSync(await revisedSheet.body())["DealRevisions.csv"]),/Broker corrected/);
+ await voted(await draft("deal.settle",{round:round.id,fromSide:them.id,toSide:us.id,principalMinor:"0",profitMinor:"2500",bank:bank.id}));
+ const partiallySettled=await ok(A.context,base+"/workspace");
+ assert.equal(partiallySettled.outcomes.find(o=>o.round_id===round.id&&o.name===them.name).remaining_minor,"-2500");
+ const revisedSale=partiallySettled.proceeds.find(x=>x.round_id===round.id&&x.kind==="sale");
+ await voted(await draft("deal.revise",{...revisionInput,proceeds:revisedSale.id,grossMinor:"675500",note:"Final statement after partial return"}));
+ const reconciled=await ok(A.context,base+"/workspace");
+ assert.equal(reconciled.rounds.find(r=>r.id===round.id).status,"settled");
+ assert.equal(reconciled.outcomes.find(o=>o.round_id===round.id&&o.name===them.name).revision,3);
+ assert.equal((await database.query("select * from app.integrity_problems()")).rowCount,0);
+ // An unpaid loss and a standalone fee use the same revision workflow.
+ const lossRound=await ok(A.context,base+"/deal-rounds","POST",{name:"Fee-only round",on:day,deal:deal.id});
+ await voted(await draft("deal.charge",{round:lossRound.id,side:us.id,amountMinor:"800",bank:bank.id}));
+ await voted(await draft("deal.finalise",{round:lossRound.id}));
+ const unpaid=await ok(A.context,base+"/workspace");
+ const charge=unpaid.proceeds.find(x=>x.round_id===lossRound.id);
+ const reducedFee=await draft("deal.revise",{round:lossRound.id,proceeds:charge.id,grossMinor:"0",feeMinor:"400",note:"Broker refunded half the fee"});
+ assert.equal(reducedFee.preview.deal.outcome.find(o=>o.id===them.id).share,"-200");
+ await voted(reducedFee);
+ const afterFee=await ok(A.context,base+"/workspace");
+ assert.equal(BigInt(afterFee.totals.bank)-BigInt(unpaid.totals.bank),400n);
+ assert.equal(BigInt(afterFee.totals.realised)-BigInt(unpaid.totals.realised),200n);
+ assert.equal((await database.query("select * from app.integrity_problems()")).rowCount,0);
+ // Replay the host events in the recipient's personal book with its own bank.
+ await ok(C.context,recipientBase,"PATCH",{startDate:day});
+ const recipientBank=await ok(C.context,recipientBase+"/sections","POST",{name:"Recipient private bank",type:"bank"});
+ const {rows:[existingApplication]}=await database.query("insert into app.application_accounts(book_id,label,holder_name) values($1,'Recipient application label','Fictional recipient') returning id",[targetBook]);
+ const recipientPost=(path,body)=>ok(C.context,recipientBase+path,"POST",body);
+ const openingCopy=await recipientPost("/commands",{id:crypto.randomUUID(),type:"setup.opening_cash",payload:{occurredOn:day,bank:recipientBank.id,amountMinor:"1000000",verification:"verified"}});
+ await recipientPost("/commands/"+openingCopy.id+"/confirm",{previewHash:openingCopy.preview_hash});
+ const copyEvents=(await ok(C.context,recipientBase+"/linked-drafts")).filter(o=>o.payload.round===round.id);
+ const sourceTypes=["deal.transfer","deal.apply","deal.result","deal.sale","deal.finalise","deal.settle","deal.revise","deal.settle","deal.revise"];
+ assert.deepEqual(copyEvents.map(o=>o.payload.type),sourceTypes);
+ const copyUrl=o=>"/linked-drafts/"+o.id;
+ const copyPreview=(o,bankChoice)=>recipientPost(copyUrl(o)+"/preview",bankChoice);
+ assert.equal((await response(C.context,recipientBase+copyUrl(copyEvents[1])+"/preview","POST",{})).status,409);
+ assert.equal((await response(A.context,recipientBase+copyUrl(copyEvents[0])+"/preview","POST",{})).status,404);
+ await recipientPost(copyUrl(copyEvents[0])+"/decision",{decline:true});
+ assert.equal((await response(C.context,recipientBase+copyUrl(copyEvents[0])+"/preview","POST",{})).status,409);
+ assert.equal((await ok(C.context,recipientBase+"/workspace")).deals.length,0);
+ await recipientPost(copyUrl(copyEvents[0])+"/decision",{decline:false});
+ assert.equal((await response(C.context,recipientBase+copyUrl(copyEvents[0])+"/preview","POST",{bank:bank.id})).status,422);
+ const recipientHome=async()=>ok(C.context,recipientBase+"/workspace");
+ const hostBankBeforeMirror=(await ok(A.context,base+"/workspace")).totals.bank;
+ for(const [index,event] of copyEvents.entries()){
+  const choice=["deal.transfer","deal.settle"].includes(event.payload.type)?{bank:recipientBank.id}:event.payload.type==="deal.apply"?{applicationAccount:existingApplication.id}:{};
+  const copied=await copyPreview(event,choice);
+  assert.equal((await copyPreview(event,choice)).id,copied.id);
+  if(index===0){
+   assert.equal((await recipientHome()).totals.bank,"1000000");
+   const tampered=await response(C.context,recipientBase+"/commands","POST",{id:crypto.randomUUID(),type:"deal.transfer",linkedId:event.id,payload:{...copied.preview.details,amountMinor:"1"}});
+   assert.equal(tampered.status,422);
+   await C.page.goto(origin+"/workspace?tab=deals&book="+targetBook);
+   const first=C.page.locator("details").filter({has:C.page.locator("summary").filter({hasText:/IPO One · Send or receive IPO funding · draft/})}).last();
+   await first.locator("summary").first().click();
+   await first.getByRole("button",{name:"Confirm this copy"}).click();
+   await C.page.getByText(/IPO One · Send or receive IPO funding · posted/).waitFor();
+  }
+  const posted=await recipientPost("/commands/"+copied.id+"/confirm",{previewHash:copied.preview_hash});
+  assert.equal(posted.status,"posted");
+  if(index===5)assert.equal((await recipientHome()).totals.realised,"40000");
+  if(index===6){
+   const correctedCopy=await recipientHome();
+   assert.equal(correctedCopy.totals.bank,"1040000");
+   assert.equal(correctedCopy.totals.realised,"35000");
+   assert.equal(correctedCopy.totals.owed_by_us,"5000");
+  }
+ }
+ const mirrored=await recipientHome();
+ assert.equal(mirrored.deals.length,1);assert.equal(mirrored.rounds.length,1);
+ assert.equal(mirrored.rounds[0].status,"settled");assert.equal(mirrored.sides.find(s=>s.is_self).name,them.name);
+ assert.equal(mirrored.accounts[0].name,"Recipient application label");
+ assert.equal(mirrored.applicationAccounts.length,1);
+ assert.equal(mirrored.totals.bank,"1037500");assert.equal(mirrored.totals.realised,"37500");
+ assert.equal((await ok(A.context,base+"/workspace")).totals.bank,hostBankBeforeMirror);
+ const feeOffers=(await ok(C.context,recipientBase+"/linked-drafts")).filter(o=>o.payload.round===lossRound.id);
+ for(const o of feeOffers){
+  const d=await copyPreview(o,{});
+  await recipientPost("/commands/"+d.id+"/confirm",{previewHash:d.preview_hash});
+ }
+ const copiedLoss=await recipientHome();
+ assert.equal(copiedLoss.deals.length,1);assert.equal(copiedLoss.rounds.length,2);
+ assert.equal(copiedLoss.totals.bank,"1037500");assert.equal(copiedLoss.totals.realised,"37300");
+ assert.equal((await recipientPost("/linked-drafts/sync",{})).added,0);
+ assert.equal((await database.query("select * from app.integrity_problems()")).rowCount,0);
+ // Changing the opted-in destination can recover earlier source events without posting them.
+ const later=await ok(C.context,"/api/v1/books","POST",{name:"Later recipient book",currency:"INR",timeZone:"Asia/Kolkata"});
+ await ok(C.context,"/api/v1/me/connect-book","POST",{party:party.id,book:later.id});
+ const laterBase="/api/v1/books/"+later.id;
+ assert.equal((await ok(C.context,laterBase+"/linked-drafts/sync","POST",{})).added,copyEvents.length+feeOffers.length);
+ assert.equal((await ok(C.context,laterBase+"/linked-drafts/sync","POST",{})).added,0);
+ const history=await ok(C.context,laterBase+"/linked-drafts");
+ assert.deepEqual(history.filter(o=>o.payload.round===round.id).map(o=>o.payload.type),sourceTypes);
+ assert.equal((await ok(C.context,laterBase+"/workspace")).totals.bank,"0");
+ await verifyPayout({A,B,C,base,book,day,bank:bank.id,origin,ok,response,draft,confirm});
+ await verifyPersonalHome({A,B,C,ok,response,day,origin});
  for(const job of ["morning","sweep"]){
   const r=await A.context.request.get(origin+"/api/jobs/"+job,{headers:{Authorization:"Bearer synthetic-scheduled-job-key"}});
   assert.equal(r.status(),200,job+" "+await r.text());
  }
  assert.equal((await A.context.request.get(origin+"/api/jobs/morning")).status(),401);
- console.log("Browser verification passed for private books, approvals, retries, mobile dashboard, CSV and XLSX exports, borrower-only sharing, agreement acceptance and lender review, duplicate imports, form posting, scheduled jobs, agreement PDF, co-funded loans, IPO settlement, all five splits, locked corrections, personal exports, shared-account privacy, opt-in drafts, closed signup, round-trip section moves and reopening after a partial recovery.");
+ console.log("Browser verification passed for private books, approvals, retries, mobile dashboard, CSV and XLSX exports, borrower-only sharing, agreement acceptance and lender review, duplicate imports, form posting, scheduled jobs, agreement PDF, co-funded loans, IPO settlement, all five splits, locked corrections, personal exports, shared-account privacy, opt-in drafts, closed signup, round-trip section moves, reopening after a partial recovery, completed IPO revisions, recipient-side IPO copies, separate banks, opt-in history, native-currency amounts, historical valuations, conversion differences and retry-safe confirmations.");
 } catch(error) {
  const diagnostic=logs.split("\n").filter(l=>!/https?:\/\/|token|password|secret|\[Local development email\]/i.test(l)).slice(-12);
  console.error(diagnostic.join("\n"));throw error;

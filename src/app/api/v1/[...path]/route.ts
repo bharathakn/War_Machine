@@ -7,6 +7,7 @@ import {exportBook} from "@/server/exports";
 import {sharedAction} from "@/server/sharing";
 import {memberSession,appUrl,deliverEmail} from "@/server/auth";
 import {withUser} from "@/server/db";
+import {personalHome} from "@/server/personal-home";
 import {bookRequest} from "@/server/books";
 import {reply,failure,HttpError} from "@/server/http";
 
@@ -48,7 +49,7 @@ async function handle(req:Request,ctx:{params:Promise<{path:string[]}>}){
     const shared=(await db.query("select app.my_borrowed_loans() as loan")).rows.map(r=>r.loan);
     const funded=(await db.query("select app.my_shared_loans() as loan")).rows.map(r=>r.loan);
     const deals=(await db.query("select app.my_shared_deals() as deal")).rows.map(r=>r.deal);
-    const links=(await db.query("select * from app.my_linked_parties()")).rows;return {books,invites,shared,funded,deals,links};
+    const links=(await db.query("select * from app.my_linked_parties()")).rows;return {books,invites,shared,funded,deals,links,summary:await personalHome(db,shared)};
    }
    if(route==="me/payment-methods"&&method==="GET")return paymentMethods(db);
    if(route==="me/payment-methods"&&method==="POST")return savePaymentMethod(db,body);
@@ -127,7 +128,7 @@ async function handle(req:Request,ctx:{params:Promise<{path:string[]}>}){
     await db.query("update app.profiles set full_name=$2,city=$3,bio=$4,name_searchable=$5,trust_visible=$6 where user_id=$1",[user,p.name,p.city,p.bio,p.nameSearchable,p.trustVisible]);return {saved:true};
    }
    throw new HttpError(404,"NOT_FOUND");
-  },path[2]==="export"||route==="me/export");
+  },route==="home"||path[2]==="export"||route==="me/export");
   if(data instanceof Response)return data;
   for(const message of emails)await deliverEmail(message.to??session.user.email,message.subject,message.text,message.ceiling);
   return reply(data,(data as {changed?:boolean})?.changed?409:200);

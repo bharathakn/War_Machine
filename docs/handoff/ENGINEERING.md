@@ -1,6 +1,6 @@
 # Engineering, local testing and verification
 
-**10 December 2026** · [Build record and screen guide](README.md) · [Next build and owner checklist](NEXT-STEPS.md)
+**11 December 2026** · [Build record and screen guide](README.md) · [Next build and owner checklist](NEXT-STEPS.md)
 
 ## Run a two-partner local review
 
@@ -42,7 +42,7 @@ Use an **empty test book** for these figures. A previously used book will includ
 
 ### Posting commands in the form contract
 
-There are 46 commands in the shared contract. The prefix and each suffix below form the exact command ID. For example, `setup` plus `opening_cash` is `setup.opening_cash`. Configuration operations such as creating a section, inviting a partner, submitting proof or voting have dedicated API actions. The two-book `section.move` also has its own preview and approval flow. [Contract and field definitions](../../src/contracts/commands.ts) · [Book API](../../src/server/books.ts)
+There are 47 commands in the shared contract. The prefix and each suffix below form the exact command ID. For example, `setup` plus `opening_cash` is `setup.opening_cash`. Configuration operations such as creating a section, inviting a partner, submitting proof or voting have dedicated API actions. The two-book `section.move` also has its own preview and approval flow. [Contract and field definitions](../../src/contracts/commands.ts) · [Book API](../../src/server/books.ts)
 
 | Prefix | Supported suffixes |
 |---|---|
@@ -53,7 +53,7 @@ There are 46 commands in the shared contract. The prefix and each suffix below f
 | `asset` | `deposit`, `withdraw`, `update_value`, `correct_value` |
 | `loan` | `give`, `record_payment`, `change_terms`, `waive_due`, `change_manager`, `record_recovery`, `pay_funder`, `reopen`, `close`, `declare_default` |
 | `entry` | `archive`, `restore`, `amend` |
-| `deal` | `transfer`, `apply`, `result`, `sale`, `charge`, `finalise`, `settle`, `cancel` |
+| `deal` | `transfer`, `apply`, `result`, `sale`, `charge`, `finalise`, `settle`, `cancel`, `revise` |
 | `profit` | `split` |
 
 ### Code and database map
@@ -75,6 +75,8 @@ Migrations run in order under a database lock. The migrator records a SHA-256 ch
 | 11–15 | 11 helper functions, 12 posting rules and triggers, 13 audit, 14 actions, 15 shared projections |
 | 16–20 | 16 reporting, 17 account deletion, 18 permissions and row security, 19 file quotas, 20 deferred storage deletion |
 | 21–25 | 21 agreement receipts, 22 linked parties, 23 default reconciliation, 24 borrower history, 25 approved physical quantities |
+| 26 | Completed IPO sale and charge revisions, dedicated approval action and outstanding balances after recorded settlements |
+| 27 | Recipient-scoped IPO event facts, posting order, historical offers, matching deals and recipient decisions |
 
 ### Access, delivery and privacy
 
@@ -90,15 +92,15 @@ For optional remote English interpretation, the server first masks recognised le
 
 Proofs, statement uploads, avatars and payment QR images use an authorised file endpoint. Supported images are normalised on upload. Applicable proof and statement flows accept PDFs. Uploads have a 3 MiB per-file limit and stored data has a 20 MiB per-user and 100 MiB per-book limit. File metadata includes a hash. Development supports local file storage, while the hosted configuration expects a private S3-compatible bucket. [Storage implementation](../../src/server/storage.ts)
 
-Book exports cover 16 datasets. Their sheet or CSV names are **Summary, Members, Sections, Purposes, Timeline, Lines, Values, Loans, LoanEvents, Deals, Rounds, Splits, Approvals, Issues, Checks, History**. **Lines** includes individual postings and recorded quantities. **Values** includes dated valuations. **History** includes imported rows. The exporter preserves underlying minor-unit values and adds formatted amounts for supported monetary columns. The personal-records ZIP is a separate account export. For raw attached files, use an authorised download or a recovery bundle. [Book export queries](../../src/server/exports.ts) · [Import UI](../../src/ui/imports.tsx)
+Book exports cover 17 datasets. Their sheet or CSV names are **Summary, Members, Sections, Purposes, Timeline, Lines, Values, Loans, LoanEvents, Deals, Rounds, DealRevisions, Splits, Approvals, Issues, Checks, History**. **Lines** includes individual postings and recorded quantities. **Values** includes dated valuations. **History** includes imported rows. The exporter preserves underlying minor-unit values and adds formatted amounts for supported monetary columns. The personal-records ZIP is a separate account export. For raw attached files, use an authorised download or a recovery bundle. [Book export queries](../../src/server/exports.ts) · [Import UI](../../src/ui/imports.tsx)
 
 ## Verification record
 
-The domain tests were rerun on **10 December 2026** while preparing this handoff. The integration, browser, build and recovery results below are from earlier local implementation runs. The links point to reproducible checks. Provider acceptance and both partners’ review are still open.
+The IPO revision phase used the production build, domain tests, a separate PostgreSQL 18 cluster, two-partner browser scenarios and an encrypted restore drill. The links point to reproducible checks. Provider acceptance and both partners’ review are still open.
 
 | Scope | Evidence and result |
 |---|---|
-| Money engine and domain tests | `npm test` passed all 22 money-engine checks and all three TypeScript test files. They cover English parsing including 200 synthetic phrases, entry parsing and money formats, and spreadsheet handling. [Domain tests](../../tests/domain/) |
+| Money engine and domain tests | `npm test` passed all 22 money-engine checks and all four TypeScript test files. They cover English parsing including 200 synthetic phrases, entry parsing and money formats, spreadsheet handling, and IPO revisions including losses and partial payments. [Domain tests](../../tests/domain/) |
 | Compiler, migration guard and web build | The local implementation was checked and built. Reproduce with `npm run check` and `npm run build`. The build produces the application served by `local:preview`. [Scripts](../../package.json) |
 | Worked financial story | PostgreSQL postings reconcile to the worked ending value of ₹1,67,100. [Worked test](../../tests/database/run-story.mjs) · [Detailed expected balances](../technical/23-worked-example.md) |
 | Database paths and comparison | 20 scenario checks passed. In the differential run, 2,640 generated operations and 480 as-of comparisons yielded zero mismatches and zero reported integrity problems. [Scenario checks](../../tests/database/paths.test.mjs) · [Comparison harness](../../tests/database/diff.test.mjs) |
@@ -112,3 +114,37 @@ The domain tests were rerun on **10 December 2026** while preparing this handoff
 A backup captures a consistent database snapshot, ledger watermarks and stored file bytes, packages and encrypts them for an age public recipient and produces a checksum. A full backup round-trips through a scratch database. A delta records changes since the full baseline, including removed records, sequences and new files. The job checks those changes against the baseline. Restoring a delta requires the matching full and the offline age identity. The masked migration rehearsal verifies ledger watermarks before and after applying candidate migrations. [Backup and restore scripts](../../scripts/backup/) · [Release rehearsal](../../scripts/rehearse-release.mjs)
 
 The configured policy takes nightly fulls through 40 MB of database dump size. Above that it normally takes Sunday fulls and cumulative deltas on the other nights. Above 250 MB it alerts the operator. The workflow retains nightlies for 14 days, Sundays for 12 weeks and full baselines supporting newer deltas for at least 21 days. The private backup repository, scheduled publication, live retrieval and owner-held decryption drill need staging setup. The root runbook gives the commands, environment names and rollback steps. [Backup workflow](../../.github/workflows/backup.yml) · [Operator instructions](../../README.md#verification)
+
+## Native-currency walkthrough
+
+Use an empty INR test book. The rates below are fictional and entered manually.
+
+1. In **Setup**, add an investment called *Yen holding* and choose JPY. Add an INR bank for withdrawals.
+2. In **Add entry → Opening investment**, record ¥1,000 cost at ₹0.555 per yen and ¥1,000 statement value at ₹0.60. The preview should show ₹555 cost and ₹600 current value.
+3. In **Update a holding’s value**, enter ¥1,001 at ₹0.615. The book records ₹615.62. Use **Correct a holding valuation** to replace the same figure at ₹0.625. **Home** should now show ₹625.63, while **Timeline** retains the earlier ₹615.62 and its rate.
+4. Withdraw ¥100 at ₹0.625 and release ¥100 of original cost at ₹0.555. The INR bank receives ₹62.50, remaining cost falls by ₹55.50 and realised gain increases by ₹7. The gain posting identifies the same holding as the cost released. Reverse and restore the withdrawal to check the historical amounts.
+5. For a bank conversion, enter the foreign amount at its recorded cost. If the book-currency bank receives less or more than that amount, select **Charge** or **Income** and enter the difference. A $25 transfer at ₹80 with a ₹25 charge credits the INR bank by ₹1,975. The transfer and charge share a link in the export. A direct transfer between two foreign accounts takes a quote for each leg, with equal book amounts. Use a book-currency bank leg when recording a separate conversion gain or charge.
+6. In **Export this book**, open the **Lines** and **Values** sheets or CSVs. The decimal equivalent of 1,001 yen is 1001. The book amount has two decimal places. The valuation history identifies which row replaced the earlier statement.
+
+### Implementation and verification
+
+| Area | Behaviour |
+|---|---|
+| Entry and correction | The entry form calculates book minor units with integer arithmetic. The server recalculates the quote against the section currency and PostgreSQL verifies the amount. Reversal negates original native units and preserves the rate. Replacing a valuation writes a new row. [Conversion rules](../../src/domain/money/fx.ts) · [Database checks](../../db/migrations/28_native_currency.sql) |
+| Balances and approval | Foreign bank and hold balances retain their recorded cost. A complete disposal must clear both the native balance and book cost. A partner reviews the native and book figures together when a posting requires approval. |
+| Currency scope | Banks, holds, investments, physical assets and other holdings can use a section currency. Loan and joint-deal flows use a bank in the book currency. Registered shared-bank checks and two-book moves continue to use compatible book-currency sections. |
+| Test coverage | Integer rounding, mismatched quotes and currency precision have domain tests. Browser and API scenarios cover entry, correction, approval, reversal, history, and decimal figures in both export formats. The encrypted recovery scenario compares the native amount, rate and rounded book value after full and delta restore. [Domain tests](../../tests/domain/fx.test.ts) · [Browser scenario](../../tests/e2e/currency.mjs) · [Recovery drill](../../tests/database/recovery.mjs) |
+
+On 11 December 2026 the production build, type checks, domain tests and two-partner browser suite passed. The currency scenario confirmed the corrected ¥1,001 statement at ₹625.63, the ₹7 withdrawal gain, exact reversal and restoration, and the amounts in the CSV and Excel exports. The database checks and full and incremental encrypted restore drill also passed during this phase.
+
+## Profit choices and payouts
+
+1. Lock a profit split using the existing approval workflow. Open the partnership’s **Home → Allocated profit** and expand the allocation period. Both partners can see each member’s share and choice.
+2. Under your own name, choose **Retain all profit** or **Withdraw some or all**. For a withdrawal, enter the total you want from that allocation, including any part already paid. Saving the choice updates your instruction. Cash, capital and realised profit stay at their posted balances.
+3. Expand **Record payout** for the intended member. Enter the actual payment date, bank and amount. For a partial payment, reduce the prefilled amount. Preview the cash and capital effects, confirm, then have the other partner vote in **Approvals**. Record the approved entry when the payment has taken place.
+4. Check **Paid from this allocation** and **Available to pay** on Home. For a ₹100 withdrawal choice and a posted ₹60 payment, these amounts are ₹60 and ₹40. The choice can be changed down to the total already paid. A reversal restores availability after approval.
+5. In the CSV or Excel export, **SplitChoices** shows the allocation, choice, request and paid amount. **Lines** includes the allocation identifier for linked payouts and their corrections.
+
+The available amount is limited by both the outstanding request for the split and the member’s total unpaid allocated profit. Earlier payouts without a split reference still reduce that overall limit. Historical full-withdraw choices retain their full-share meaning. Losses and zero allocations appear without a payout form. The book lock serialises changes and confirmations, including repeat requests. [Choice and attribution rules](../../db/migrations/29_profit_choices.sql) · [Payout limits](../../src/server/payouts.ts) · [Two-partner scenario](../../tests/e2e/payout.mjs)
+
+The local two-partner browser scenario passed on 11 December 2026. One partner retained their share. The other requested ₹100, approved a ₹60 payment with their partner, and saw ₹40 available. Lowering the choice to ₹50 before posting blocked the previously approved ₹60 payment. Reconfirming a posted payment moved cash once, and reversing it restored the ₹100 availability. The production build, type checks, domain tests and database regression suite passed.

@@ -27,7 +27,7 @@ export async function moveOptions(db:Connection,shared:string){
  const {personal}=await books(db,shared);
  return (await db.query(`select s.id,s.name,s.type,b.kind from app.sections s join app.books b on b.id=s.book_id
  where s.book_id in ($1,$2) and coalesce(s.operator_member_id=app.my_member_id(s.book_id),s.created_by=app.current_user_id())
- and s.archived_at is null and s.type in ('bank','hold','investment','physical','other') order by s.name,s.id`,[shared,personal.id])).rows;
+ and s.currency=b.currency and s.archived_at is null and s.type in ('bank','hold','investment','physical','other') order by s.name,s.id`,[shared,personal.id])).rows;
 }
 async function calculate(db:Connection,shared:string,p:Request,destination:string){
  const {partnership,personal}=await books(db,shared);

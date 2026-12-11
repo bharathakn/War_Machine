@@ -1,6 +1,7 @@
 import type {Payload} from "../../contracts/commands.ts";
-export type Line={account:string,amount_minor:string,quantity?:string,section_id?:string,purpose_id?:string,member_id?:string,loan_id?:string,funder_id?:string,deal_id?:string,side_id?:string,round_id?:string,application_id?:string,value_delta?:string};
-export type Valuation={section_id:string,as_of:string,value_minor:string|null,quantity?:string,supersedes_id?:string};
+type Native={native_minor?:string,native_currency?:string,fx_rate?:string};
+export type Line=Native & {movement_native_abs?:string,movement_fx_rate?:string,account:string,amount_minor:string,quantity?:string,section_id?:string,purpose_id?:string,member_id?:string,loan_id?:string,funder_id?:string,deal_id?:string,side_id?:string,round_id?:string,application_id?:string,value_delta?:string};
+export type Valuation=Native & {section_id:string,as_of:string,value_minor:string|null,quantity?:string,supersedes_id?:string};
 export type Recipe={kind:string,lines:Line[],values?:Valuation[],approval?:string};
 export function derive(type:string,p:Payload,commandId:string,outstanding=0n):Recipe {
   const amount=BigInt(p.amountMinor??0);
@@ -37,7 +38,7 @@ export function derive(type:string,p:Payload,commandId:string,outstanding=0n):Re
     case "hold.release":return recipe("hold_release",[cash(amount),hold(-amount)]);
     case "hold.forfeit":return recipe("hold_forfeit",[line("spending",amount),hold(-amount)]);
     case "asset.deposit":return recipe("asset_deposit",[asset(amount),cash(-amount)]);
-    case "asset.withdraw":{const cost=BigInt(p.principalMinor);return recipe("asset_withdrawal",[cash(amount),asset(-cost,-amount),line("investment_gain",cost-amount)]);}
+    case "asset.withdraw":{const cost=BigInt(p.principalMinor);return recipe("asset_withdrawal",[cash(amount),asset(-cost,-amount),line("investment_gain",cost-amount,{section_id:p.asset})]);}
     case "asset.update_value":return {...recipe("valuation",[]),values:[val]};
     case "loan.give":return recipe("loan_disbursed",[loan(amount),cash(-amount)]);
     case "setup.opening_loan":return recipe("opening_balance",[loan(amount),opening(-amount)]);

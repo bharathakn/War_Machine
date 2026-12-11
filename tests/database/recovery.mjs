@@ -74,6 +74,15 @@ try {
       { account: "opening_difference", amount: -6400000n },
     ],
   });
+  const holding=await driver.one(account.id,"insert into app.sections(book_id,name,type,currency) values($1,'Synthetic yen holding','investment','JPY') returning id",[book]);
+  await driver.post(account.id,{
+    book,kind:"asset.update_value",on:"2025-01-01",
+    after:(c,_entry,command)=>c.query("insert into app.valuations(book_id,section_id,as_of,native_minor,fx_rate,value_minor,command_id) values($1,$2,'2025-01-01',1001,0.615,61562,$3)",[book,holding.id,command])
+  });
+  async function verifyQuote(client){
+    const {rows:[value]}=await client.query("select s.currency,v.native_minor,v.fx_rate,v.value_minor from app.valuations v join app.sections s on s.id=v.section_id where s.id=$1",[holding.id]);
+    assert.deepEqual(value,{currency:"JPY",native_minor:"1001",fx_rate:"0.6150000000",value_minor:"61562"});
+  }
   await admin.connect();
   await admin.query("create database " + name + " owner wm_owner");
   const key = join(tmp, "identity");
@@ -112,6 +121,7 @@ try {
         .rows[0].bank,
       "6400000",
     );
+    await verifyQuote(restored);
     await rehearse(restored, manifest.watermark);
     assert.equal(
       (
@@ -171,6 +181,7 @@ try {
   const latest = new pg.Client({ connectionString: currentUrl });
   await latest.connect();
   try {
+    await verifyQuote(latest);
     assert.equal(
       (await latest.query("select bank from app.book_totals($1)", [book]))
         .rows[0].bank,

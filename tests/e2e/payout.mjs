@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+
+export async function verifyPayout({A,B,C,base,book,day,bank,origin,ok,response,draft,confirm}){
+ const snapshot=async()=>ok(A.context,base+"/workspace");
+ const start=await snapshot();
+ const mine=start.splitChoices.find(s=>s.member_id===start.book.member_id);
+ const partner=start.splitChoices.find(s=>s.member_id!==mine.member_id);
+ const choice=base+"/splits/"+mine.split_id+"/choice";
+ const save=(ctx,amount)=>ok(ctx,choice,"POST",{withdrawMinor:amount});
+ assert.equal((await response(C.context,choice,"POST",{withdrawMinor:"100"})).status,404);
+ assert.equal((await response(B.context,choice,"POST",{withdrawMinor:"100",member:mine.member_id})).status,400);
+ await save(B.context,"0");
+ assert.equal((await snapshot()).splitChoices.find(s=>s.member_id===partner.member_id).choice,"reinvest");
+ assert.equal((await response(A.context,choice,"POST",{withdrawMinor:String(BigInt(mine.amount_minor)+1n)})).status,422);
+
+ await A.page.goto(origin+"/workspace?tab=home&book="+book);
+ const panel=A.page.locator("section").filter({has:A.page.getByRole("heading",{name:"Allocated profit"})}).last();
+ await panel.locator("summary").first().click();
+ await panel.getByLabel("My choice").selectOption("withdraw");
+ await panel.getByLabel(/Total to withdraw/).fill("100");
+ await panel.getByRole("button",{name:"Save my choice"}).click();
+ await panel.getByText(/Available to pay ₹100.00/).waitFor();
+ assert.equal((await snapshot()).totals.bank,start.totals.bank);
+ await panel.getByText("Record payout for "+mine.name,{exact:true}).click();
+ const form=panel.locator("form").filter({has:A.page.getByRole("button",{name:"Preview entry"})});
+ await form.locator('[name="occurredOn"]').fill(day);
+ await form.locator('[name="bank"]').selectOption(bank);
+ await form.locator('[name="amountMinor"]').fill("60");
+ await form.getByRole("button",{name:"Preview entry"}).click();
+ await panel.getByRole("button",{name:"Confirm entry"}).click();
+ await panel.getByText("Sent for approval.",{exact:true}).waitFor();
+ const approvals=await ok(B.context,base+"/approvals");
+ const pending=approvals.find(a=>a.action==="payout"&&a.status==="pending");
+ assert(pending);
+ assert.equal((await snapshot()).totals.bank,start.totals.bank);
+ await ok(B.context,base+"/approvals/"+pending.id+"/vote","POST",{previewHash:pending.payload_hash,decision:"approved"});
+ const payout={id:pending.command_id,preview_hash:pending.payload_hash};
+ await save(A.context,"5000");
+ assert.equal((await response(B.context,base+"/commands/"+payout.id+"/confirm","POST",{previewHash:payout.preview_hash})).status,422);
+ await save(A.context,"10000");
+ const posted=await confirm(B.context,payout);
+ assert.equal(posted.status,"posted");
+ await confirm(A.context,payout);
+ const after=await snapshot(),share=after.splitChoices.find(s=>s.member_id===mine.member_id);
+ assert.equal(share.paid_minor,"6000");assert.equal(share.available_minor,"4000");
+ assert.equal(after.totals.bank,String(BigInt(start.totals.bank)-6000n));assert.equal(after.totals.realised,start.totals.realised);
+ assert.equal((await response(A.context,choice,"POST",{withdrawMinor:"5999"})).status,422);
+ const over=await response(A.context,base+"/commands","POST",{id:crypto.randomUUID(),type:"member.payout",payload:{member:mine.member_id,bank,payoutSplit:mine.split_id,occurredOn:day,amountMinor:"4001"}});
+ assert.equal(over.status,422);
+ const rev=await draft("entry.archive",{entry:posted.result.entryId,note:"Reverse payout recorded in error"});
+ const vote=await confirm(A.context,rev);
+ await ok(B.context,base+"/approvals/"+vote.approvalId+"/vote","POST",{previewHash:rev.preview_hash,decision:"approved"});
+ await confirm(B.context,rev);
+ const restored=await snapshot();assert.equal(restored.totals.bank,start.totals.bank);
+ assert.equal(restored.splitChoices.find(s=>s.member_id===mine.member_id).available_minor,"10000");
+}

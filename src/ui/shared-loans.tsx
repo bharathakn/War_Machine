@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import {activeLoanEvents,outstandingPrincipal} from "@/domain/money/borrowed";
 import { dueState, schedule, type Terms } from "@/domain/money/engine.mjs";
 import { personalFile } from "./payment-methods";
 import { api } from "./http";
@@ -75,20 +76,8 @@ function BorrowerDetails({
   const dec = l.currency === "JPY" ? 0 : 2,
     money = (v: string | bigint) => displayMoney(String(v), l.currency, dec);
   const active = ["active", "principal_only"].includes(l.status);
-  const reversed = new Set(l.events.map((e) => e.reverses).filter(Boolean));
-  const events = l.events.filter(
-    (e) => !reversed.has(e.id) && e.kind !== "reversal",
-  );
-  const principal = events.reduce(
-    (n, e) =>
-      n +
-      (["opening", "disbursed"].includes(e.kind)
-        ? BigInt(e.principal)
-        : ["payment", "write_off", "default"].includes(e.kind)
-          ? -BigInt(e.principal)
-          : 0n),
-    0n,
-  );
+  const events=activeLoanEvents(l.events);
+  const principal=outstandingPrincipal(events);
   const term = l.terms.at(-1)!;
   const terms: Terms = {
     principal: BigInt(term.basePrincipal),
@@ -148,7 +137,7 @@ function BorrowerDetails({
           <div key={e.id}>
             <p>
               {e.on} · {e.kind.replaceAll("_", " ")}
-              {reversed.has(e.id) ? " · Reversed" : ""} · {money(e.principal)}{" "}
+              {e.kind !== "reversal" && !events.includes(e) ? " · Reversed" : ""} · {money(e.principal)}{" "}
               principal · {money(e.interest)} interest
             </p>
             {events.includes(e) &&
