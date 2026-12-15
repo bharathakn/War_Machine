@@ -4,6 +4,9 @@ import {randomBytes,createHash} from "node:crypto";
 import type {Connection} from "./db";
 import {HttpError} from "./http";
 import {paymentMethods,payTo} from "./payment-methods";
+import {timeline,timelineOptions} from "./timeline";
+import {holdings} from "./holdings";
+import {scheduledLoans} from "./scheduled-loans";
 import {ordinaryDraft} from "./personal-home";
 import {splitChoices} from "./payouts";
 import {prepareMirror} from "./mirror";
@@ -41,14 +44,30 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
   const currencies=await rows("select code,decimals from app.currencies order by code",[]);
   const sections=await rows("select id,name,type,currency,quantity_unit,holder_name,real_account_id from app.sections where book_id=$1 and archived_at is null order by sort_order,name,id");
   const members=await rows("select member_id as id,full_name as name,role,user_id from app.book_people($1) where status='active' order by joined_at,member_id");
-  const purposes=await rows("select id,name,target_minor from app.purposes where book_id=$1 and kind='user' and archived_at is null order by name");
+  const purposes=await rows(`select p.id,p.name,p.target_minor,coalesce(b.reserved,0) reserved
+   from app.purposes p left join (select purpose_id,sum(balance) reserved from app.balances($1)
+    where account='cash' and purpose_id is not null group by purpose_id) b on b.purpose_id=p.id
+   where p.book_id=$1 and p.kind='user' and p.archived_at is null order by p.name,p.id`);
+  const performance=b.kind==="partnership"?(await rows(`with period as (
+   select max(to_on) last_split,app.book_today($1) today from app.profit_splits where book_id=$1 and status='locked')
+   select coalesce(last_split+1,$2::date)::text start,today::text through,
+    before.realised,before.unrealised,before.interest,before.spent,
+    (select count(*)::int from app.issues where book_id=$1 and status='open') open_issues,
+    (select count(*)::int from app.approvals where book_id=$1 and status='pending') pending_approvals,
+    (select concat(s.name,' · ',c.as_of,' · ',c.result) from app.checks c join app.sections s on s.id=c.section_id where c.book_id=$1 order by c.checked_at desc,c.id desc limit 1) last_check,
+    (select count(*)::int from app.loans l join app.parties p on p.id=l.borrower_party_id where l.book_id=$1 and p.linked_user_id is not null) linked_loans,
+    (select count(*)::int from app.loans where book_id=$1) loan_count,
+    (select coalesce(sum(balance),0) from app.balances($1) where account='loan_writeoff') written_off,
+    (select coalesce(sum(paid_out),0) from app.member_capital($1)) paid_out
+   from period cross join lateral app.book_totals($1,coalesce(last_split,$2::date-1,today)) before`,[book,b.start_date]))[0]:null;
+  if(performance)performance.overdue=(await scheduledLoans(db,false,book)).filter(l=>l.state.overdue).length;
   const parties=await rows("select id,display_name as name from app.parties where book_id=$1 and archived_at is null order by display_name");
   const loans=await rows("select l.id,p.display_name as name,l.status,l.manager_member_id=app.my_member_id(l.book_id) as managed,l.pay_to,l.principal_minor,l.disbursed_on::text,(select a.id from app.agreements a where a.loan_id=l.id and a.status='accepted' order by a.terms_version desc limit 1) as agreement from app.loans l join app.parties p on p.id=l.borrower_party_id where l.book_id=$1 order by l.created_at desc limit 100");
   const reports=await rows("select r.id,r.loan_id,r.paid_on::text,r.amount_minor,r.principal_minor,r.interest_minor,r.proof_file_id,p.display_name as name,r.note from app.loan_reports r join app.loans l on l.id=r.loan_id join app.parties p on p.id=l.borrower_party_id where r.book_id=$1 and r.status='pending' order by r.created_at");
   const funders=await rows("select f.id,p.display_name as name,f.loan_id from app.loan_funders f join app.parties p on p.id=f.party_id where f.book_id=$1 order by f.loan_id,f.position");
   const realAccounts=await rows("select id,label as name,untracked_other_money from app.real_accounts where registered_by=app.current_user_id() and currency=$1 and archived_at is null order by label",[b.currency]);
   const valuations=await rows("select v.id,v.section_id,v.value_minor,v.native_minor,s.currency native_currency,trim_scale(v.fx_rate)::text fx_rate,s.name||' · '||v.as_of::text||' · #'||v.seq as name from app.valuations v join app.sections s on s.id=v.section_id where v.book_id=$1 and not exists(select 1 from app.valuations n where n.supersedes_id=v.id) order by v.seq desc");
-  return {book:b,splitChoices:b.kind==="partnership"?await splitChoices(db,book):[],currencies,paymentMethods:await paymentMethods(db),realAccounts,valuations,totals,sections,members,purposes,parties,loans,reports,funders,...await dealOptions(db,book)};
+  return {book:b,performance,headings:await rows("select id,name from app.headings where book_id=$1 and archived_at is null order by sort_order,name,id"),splitChoices:b.kind==="partnership"?await splitChoices(db,book):[],currencies,paymentMethods:await paymentMethods(db),realAccounts,valuations,totals,sections,members,purposes,parties,loans,reports,funders,...await dealOptions(db,book)};
  }
  if(get && action==="imports"){
   const before=id.optional().parse(url.searchParams.get("before")??undefined);
@@ -81,21 +100,29 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
   const record=await correctable(db,book,id.parse(path[1]));
   return {type:record.type,payload:record.payload};
  }
- if(get && action==="timeline"){
-  const cursor=z.string().regex(/^\d{1,18}$/).optional().parse(url.searchParams.get("before")??undefined);
-  return rows(`select t.id,t.item,t.kind,k.label,t.happened_on::text,t.seq,t.amount_minor,t.is_reversed,
-    coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('section_id',l.section_id,'amount_minor',l.amount_minor::text,'native_minor',l.native_minor::text,
-      'native_currency',l.native_currency,'fx_rate',trim_scale(l.fx_rate)::text,'movement_native_abs',l.movement_native_abs::text,'movement_fx_rate',trim_scale(l.movement_fx_rate)::text)) order by l.line_no)
-      from app.entry_lines l where t.item='entry' and l.entry_id=t.id and l.native_minor is not null),
-      (select jsonb_build_array(jsonb_build_object('section_id',v.section_id,'amount_minor',v.value_minor::text,'native_minor',v.native_minor::text,'native_currency',s.currency,'fx_rate',trim_scale(v.fx_rate)::text))
-       from app.valuations v join app.sections s on s.id=v.section_id where t.item='valuation' and v.id=t.id and v.native_minor is not null),'[]'::jsonb) native,(select coalesce(jsonb_agg(a.file_id),'[]'::jsonb) from app.attachments a where a.subject_kind='entry' and a.subject_id=t.id and a.book_id=t.book_id) files from app.timeline t left join app.entry_kinds k on k.code=t.kind where t.book_id=$1 and ($2::bigint is null or t.seq<$2) order by t.seq desc limit 50`,[book,cursor]);
- }
+ if(get && action==="timeline")return timeline(db,book,url.searchParams);
+ if(get && action==="timeline-options")return timelineOptions(db,book);
  if(get && action==="approvals")return rows("select a.id,a.command_id,a.action,a.status,a.payload_hash,a.override_after,(c.actor_id=app.current_user_id()) as author,c.status as command_status,(select jsonb_agg(jsonb_build_object('id',av.member_id,'decision',av.decision)) from app.approval_votes av where av.approval_id=a.id) votes,c.preview,v.decision as my_vote from app.approvals a join app.commands c on c.id=a.command_id left join app.approval_votes v on v.approval_id=a.id and v.member_id=app.my_member_id(a.book_id) where a.book_id=$1 order by a.created_at desc limit 50");
  if(get&&action==="corrections")return rows("select c.id,c.entry_id,c.reason,c.action,c.status,c.replacement,e.occurred_on::text as day from app.corrections c join app.entries e on e.id=c.entry_id where c.book_id=$1 order by c.proposed_at desc limit 50");
+ if(get && action==="audit"){
+  const before=z.string().regex(/^\d{1,18}$/).optional().parse(url.searchParams.get("before")??undefined);
+  return rows(`select a.id::text,a.at,a.table_name,a.action,p.full_name actor,
+   array(select jsonb_object_keys(a.changed) order by 1) fields
+   from app.audit_events a left join app.book_people($1) p on p.user_id=a.actor_id
+   where a.chain_id=$1 and a.scope='book' and ($2::bigint is null or a.id<$2)
+   order by a.id desc limit 51`,[book,before]);
+ }
  if(get && action==="checks")return rows("select c.id,s.name,c.as_of::text,c.result,c.expected_minor,c.actual_minor,c.difference_minor from app.checks c join app.sections s on s.id=c.section_id where c.book_id=$1 order by checked_at desc limit 50");
  if(get && action==="issues")return rows("select id,title,kind,status,amount_minor,created_at from app.issues where book_id=$1 order by created_at desc limit 50");
- if(get && action==="member-balances")return rows("select p.member_id id,p.full_name name,coalesce(c.capital,0)::text capital,coalesce(c.owed_to_member,0)::text owed from app.book_people($1) p left join app.member_capital($1) c on c.member_id=p.member_id order by p.joined_at,p.member_id");
- if(get && action==="holdings")return rows("select s.id,s.name,s.type,s.currency,s.holder_name,s.quantity_unit,(select sum(l.native_minor)::text from app.entry_lines l where l.section_id=s.id and l.account in ('cash','on_hold')) native_balance,last_value.native_minor statement_native,last_value.fx_rate statement_rate,(select trim_scale(sum(l.quantity))::text from app.entry_lines l where l.section_id=s.id) quantity,v.cost,v.est_value,v.valued_on::text as valued,coalesce(v.est_value,(select sum(b.balance) from app.balances(s.book_id) b where b.section_id=s.id and b.account in ('cash','on_hold')),0)::text as amount_minor from app.sections s left join app.section_values($1) v on v.section_id=s.id left join lateral (select f.native_minor,trim_scale(f.fx_rate)::text fx_rate from app.valuations f where f.section_id=s.id and f.value_minor is not null and not exists(select 1 from app.valuations n where n.supersedes_id=f.id) order by f.as_of desc,f.position_seq desc limit 1) last_value on true where s.book_id=$1 and s.archived_at is null order by s.sort_order,s.name");
+ if(get && action==="member-balances")return rows("select p.member_id id,p.full_name name,coalesce(c.capital,0)::text capital,coalesce(c.owed_to_member,0)::text owed,coalesce(c.contributed,0)::text contributed,coalesce(c.withdrawn,0)::text withdrawn,coalesce(c.allocated,0)::text allocated,coalesce(c.paid_out,0)::text paid_out,round(100*c.contributed/nullif(sum(c.contributed) over(),0),2)::text contribution_share from app.book_people($1) p left join app.member_capital($1) c on c.member_id=p.member_id order by p.joined_at,p.member_id");
+ if(get && action==="holdings")return holdings(db,book);
+ const targetMinor=z.string().regex(/^\d{1,16}$/).nullable();
+ if(method==="PATCH"&&path.length===2&&path[0]==="purposes"){
+  const p=z.strictObject({targetMinor}).parse(body);
+  const [updated]=await rows("update app.purposes set target_minor=$3 where book_id=$1 and id=$2 and kind='user' and archived_at is null returning id,target_minor",[book,id.parse(path[1]),p.targetMinor]);
+  if(!updated)throw new HttpError(404,"NOT_FOUND");
+  return updated;
+ }
  if(method==="PATCH"&&!action){
   if(b.role!=="admin")throw new HttpError(403,"ADMIN_REQUIRED");
   const p=z.strictObject({startDate:date}).parse(body);
@@ -169,16 +196,35 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
   await db.query("select app.notify(user_id,book_id,'approval.overridden','{}','/workspace?tab=approvals',$2,array['email','push'],1::smallint) from app.book_members where id=$1",[p.member,"override:"+path[1]+":"+p.member]);return v;
  }
  if(["deals","deal-rounds","deal-accounts"].includes(action))return configureDeal(db,book,action,body);
+ if(action==="headings"||path[0]==="headings"&&path.length===2){
+  const p=z.strictObject({name:z.string().trim().min(1).max(60)}).parse(body);
+  if(action==="headings")return (await rows("insert into app.headings(book_id,name) values($1,$2) returning id,name",[book,p.name]))[0];
+  const [heading]=await rows("update app.headings set name=$3 where book_id=$1 and id=$2 and archived_at is null returning id,name",[book,id.parse(path[1]),p.name]);
+  if(!heading)throw new HttpError(404,"HEADING_UNAVAILABLE");return heading;
+ }
+ async function checkHeading(heading:string|undefined|null){
+  if(heading&&!(await rows("select id from app.headings where book_id=$1 and id=$2 and archived_at is null",[book,heading])).length)
+   throw new HttpError(422,"HEADING_UNAVAILABLE");
+ }
+ if(path[0]==="sections"&&path.length===3&&path[2]==="heading"){
+  const p=z.strictObject({heading:id.nullable()}).parse(body);await checkHeading(p.heading);
+  const [section]=await rows("update app.sections set heading_id=$3 where book_id=$1 and id=$2 and archived_at is null returning id,heading_id",[book,id.parse(path[1]),p.heading]);
+  if(!section)throw new HttpError(404,"SECTION_UNAVAILABLE");return section;
+ }
  if(action==="sections"){
-  const p=z.strictObject({name,type:z.enum(["bank","investment","physical","loans","deal","hold","other"]),unit:name.optional(),holder:name.optional(),currency:z.string().regex(/^[A-Z]{3}$/).optional()}).parse(body);
+  const p=z.strictObject({name,type:z.enum(["bank","investment","physical","loans","deal","hold","other"]),heading:id.optional(),unit:name.optional(),holder:name.optional(),currency:z.string().regex(/^[A-Z]{3}$/).optional()}).parse(body);
+  await checkHeading(p.heading);
   if(p.currency&&p.currency!==b.currency&&["loans","deal"].includes(p.type))throw new HttpError(422,"SECTION_REQUIRES_BOOK_CURRENCY");
   if(p.unit&&p.type!=="physical")throw new HttpError(422,"QUANTITY_REQUIRES_PHYSICAL_SECTION");
-  return (await rows("insert into app.sections(book_id,name,type,currency,quantity_unit,holder_name) values($1,$2,$3,$4,$5,$6) returning id,name,type,currency",[book,p.name,p.type,p.currency??b.currency,p.unit,p.holder]))[0];
+  return (await rows("insert into app.sections(book_id,name,type,currency,quantity_unit,holder_name,heading_id) values($1,$2,$3,$4,$5,$6,$7) returning id,name,type,currency",[book,p.name,p.type,p.currency??b.currency,p.unit,p.holder,p.heading]))[0];
  }
- if(action==="purposes"||action==="parties"){
+ if(method==="POST"&&action==="purposes"){
+  const p=z.strictObject({name,targetMinor:targetMinor.optional()}).parse(body);
+  return (await rows("insert into app.purposes(book_id,name,target_minor) values($1,$2,$3) returning id,name,target_minor",[book,p.name,p.targetMinor]))[0];
+ }
+ if(method==="POST"&&action==="parties"){
   const p=z.strictObject({name}).parse(body);
-  const sql=action==="purposes"?"insert into app.purposes(book_id,name) values($1,$2) returning id,name":"insert into app.parties(book_id,display_name) values($1,$2) returning id,display_name as name";
-  return (await rows(sql,[book,p.name]))[0];
+  return (await rows("insert into app.parties(book_id,display_name) values($1,$2) returning id,display_name as name",[book,p.name]))[0];
  }
  if(action==="invitations"){
   const p=z.strictObject({kind:z.enum(["member","viewer","borrower","co_investor","deal_side"]),partyId:id.optional(),email:z.email().optional()}).parse(body);

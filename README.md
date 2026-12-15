@@ -2,7 +2,7 @@
 
 War Machine keeps a personal ledger for each person and a shared partnership book. In the two-person configuration, registration accepts only the two email addresses you configure. Each person verifies their own address. The partnership administrator must still invite the other person to the shared book.
 
-The [10 December 2026 build handoff](docs/handoff/README.md) records what works in the local website. It includes a [two-partner walkthrough and verification record](docs/handoff/ENGINEERING.md) and the [proposed next build and owner checklist](docs/handoff/NEXT-STEPS.md).
+The [local build handoff](docs/handoff/README.md) records what works in the local website. It includes a [two-partner walkthrough and verification record](docs/handoff/ENGINEERING.md) and the [proposed next build and owner checklist](docs/handoff/NEXT-STEPS.md).
 
 ## Run privately on your computer
 
@@ -21,6 +21,14 @@ For your own addresses, run `npm run local:init` and set `SIGNUP_EMAILS` in `~/.
 
 Create your personal accounts, then create one partnership and invite the second verified address. Choose the first date after the previous profit settlement. Enter the assets and liabilities actually carried forward, followed by each partner’s net contributed capital. Enter withdrawn-and-recontributed profit once as capital. Enter remaining investment cost and current value separately. Both partners review the resulting opening difference before treating the figures as official.
 
+Personal Home shows your partnership capital, personal receivables and linked borrowing by currency. Use the partnership cards and task list to open the relevant book. [Personal Home walkthrough](docs/handoff/ENGINEERING.md#personal-home)
+
+In **Home → Holdings**, create headings, assign new or existing sections, and review their deposits, withdrawals, values and results. [Holdings walkthrough](docs/handoff/ENGINEERING.md#holdings)
+
+In partnership **Home**, compare cash reserves with their targets and current-period performance with all-time results. [Dashboard walkthrough](docs/handoff/ENGINEERING.md#partnership-dashboard)
+
+Open **Timeline** to filter the book and expand an entry into its individual postings, or trace a valuation to the statement it revised. [Timeline walkthrough](docs/handoff/ENGINEERING.md#timeline)
+
 ## Build phases
 
 The existing product plan is the scope of the build. These are recommended development models for the two subscriptions. Deterministic book calculations always execute in the application. The optional hosted language assistant uses the separately configured Groq key. [Product plan](PLANNING.md) · [Technical specifications](docs/technical/README.md) · [OpenAI model guide](https://developers.openai.com/api/docs/guides/model-selection) · [Claude Code model guide](https://code.claude.com/docs/en/model-config)
@@ -38,7 +46,7 @@ The existing product plan is the scope of the build. These are recommended devel
 
 ## Local build status
 
-The synthetic database and browser suites exercise closed registration, separate personal books, partnership invitations, approved opening capital, all five split methods, co-funded loans, borrower reports, a joint IPO through settlement, and CSV and Excel review. A corrected or restored entry can be corrected again. An owner can move an eligible section between personal and partnership books after a vote. Physical holdings retain their units, custodian and quantities. Withdrawals, corrections and two-book moves preserve eight decimal places. Reopening a written-off loan preserves recovered cash and reconciles the remaining receivable. The encrypted restore drill covers both database records and receipts.
+The synthetic database and browser suites exercise closed registration, separate personal books, partnership invitations, approved opening capital, all five split methods, co-funded loans, borrower reports, a joint IPO through settlement, and CSV and Excel review. A corrected or restored entry can be corrected again. An owner can move an eligible section between personal and partnership books after a vote. Physical moves carry the recorded quantity and unit. Both partners can see the chosen destination holder before approval. [Custody walkthrough](docs/handoff/ENGINEERING.md#custody-on-physical-asset-moves) Withdrawals, corrections and two-book moves preserve eight decimal places. Reopening a written-off loan preserves recovered cash and reconciles the remaining receivable. The encrypted restore drill covers both database records and receipts.
 
 The local build is available for testing. Under **Joint deals**, open a finalised or settled round to correct the gross sale receipt, sale fee or standalone round charge. Each correction records its effective date, reason and approved outcome revision. Payments already made count toward the revised entitlement. Under **Copies for my books**, a linked side can preview the same IPO in their chosen book, select their own bank and confirm each event in order. A later host revision is offered for separate confirmation. Foreign-currency sections now retain entered amounts and rates on postings and valuations. The local walkthrough covers corrections, bank conversion differences and exports in both currencies. Under **Home → Allocated profit**, each partner can retain or withdraw their share in full or in part. A payout moves cash after approval. [Currency walkthrough](docs/handoff/ENGINEERING.md#native-currency-walkthrough) Hosted email, Google sign-in, object storage, actual phone push and both partners’ device acceptance remain staging checks.
 
@@ -65,3 +73,5 @@ To restore, prepare a fresh local PostgreSQL 18 database named `rehearsal` with 
 For a candidate migration, restore the encrypted set to a fresh local scratch database named `rehearsal`. Set `WM_RESTORE_DATABASE_URL` to that copy and run `node scripts/rehearse-release.mjs /path/to/manifest.json`. The rehearsal compares the source watermarks, masks the restored records, applies the candidate migrations and checks the same watermarks again. For production, take a fresh pre-release backup and capture watermarks with `node scripts/backup/ledger.mjs capture /private/path/watermarks.json`. Run the migration against the release branch and then use the same script with `verify` and the captured file. Keep the original branch available for rollback.
 
 Once the staging project exists, run `npm run check:staging` with that environment’s restricted credentials. Set `VERCEL_AUTOMATION_BYPASS_SECRET` in the checker environment if you use a protected preview with an automation bypass. It checks the two-person access configuration, live database roles, unsigned access, indexing headers, SMTP authentication, bucket privacy and the configured Groq models. It creates and removes one random staging object. Human acceptance still covers delivery to both inboxes, the Google sign-in consent screen, actual push delivery and both partners’ devices.
+
+[Local screen and role acceptance review](docs/handoff/LOCAL-ACCEPTANCE.md)

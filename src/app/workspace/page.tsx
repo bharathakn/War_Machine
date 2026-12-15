@@ -1,2 +1,7 @@
 import {Workspace} from "@/ui/workspace";
-export default async function Page({searchParams}:{searchParams:Promise<{tab?:string,book?:string}>}){const q=await searchParams;return <Workspace initialTab={q.tab} initialBook={q.book}/>;}
+
+export default async function Page({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
+ const q=await searchParams,filters=new URLSearchParams();
+ for(const key of ["section","person","purpose","metric","from","to"])if(typeof q[key]==="string")filters.set(key,q[key]);
+ return <Workspace initialTab={typeof q.tab==="string"?q.tab:"home"} initialBook={typeof q.book==="string"?q.book:""} initialFilters={filters.toString()}/>;
+}

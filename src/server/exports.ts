@@ -7,7 +7,8 @@ import {HttpError} from "./http";
 const queries={
  Summary:"select * from app.book_totals($1)",
  Members:"select p.full_name,m.contributed,m.withdrawn,m.allocated,m.paid_out,m.capital,m.owed_to_member from app.book_people($1) p left join app.member_capital($1) m on m.member_id=p.member_id order by p.joined_at",
- Sections:"select id,name,type,currency,quantity_unit,holder_name from app.sections where book_id=$1",
+ Headings:"select id,name,sort_order,archived_at from app.headings where book_id=$1 order by sort_order,name,id",
+ Sections:"select id,name,type,currency,quantity_unit,holder_name,heading_id from app.sections where book_id=$1",
  Purposes:"select id,name,target_minor from app.purposes where book_id=$1",
  Timeline:"select t.id,k.label,t.kind,t.happened_on::text,t.seq,t.amount_minor,t.is_reversed from app.timeline t left join app.entry_kinds k on k.code=t.kind where t.book_id=$1 order by seq",
  Lines:"select e.occurred_on::text,l.entry_id,l.line_no,a.label,l.section_id,l.member_id,l.purpose_id,l.loan_id,b.currency as book_currency,l.amount_minor,l.quantity,l.native_currency,l.native_minor,l.fx_rate,l.value_delta as movement_minor,case when l.movement_native_abs is not null then sign(l.value_delta)::bigint*l.movement_native_abs end as native_movement_minor,l.movement_fx_rate,e.link_id,e.payout_split_id from app.entry_lines l join app.entries e on e.id=l.entry_id join app.account_codes a on a.code=l.account join app.books b on b.id=l.book_id where l.book_id=$1 order by e.seq,l.line_no",

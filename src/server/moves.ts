@@ -4,14 +4,19 @@ import type {Connection} from "./db";
 import {HttpError} from "./http";
 import type {Line} from "@/domain/commands/recipes";
 
+const custodyChoice=z.discriminatedUnion("mode",[
+ z.strictObject({mode:z.literal("keep")}),
+ z.strictObject({mode:z.literal("change"),holder:z.string().trim().min(1).max(80)}),
+ z.strictObject({mode:z.literal("unnamed")})
+]);
 const request=z.strictObject({
  id:z.uuid(),section:z.uuid(),direction:z.enum(["into_partnership","into_personal"]),
- occurredOn:z.iso.date(),amountMinor:z.string().regex(/^[1-9]\d{0,14}$/)
+ custody:custodyChoice.optional(),occurredOn:z.iso.date(),amountMinor:z.string().regex(/^[1-9]\d{0,14}$/)
 });
 type Request=z.infer<typeof request>;
 type Effect=Line & {kind:"section_move",occurred_on:string};
-type MovePreview={title:string;details:{name:string;occurredOn:string;direction:string;amountMinor:string};effects:Effect[];values:never[];after:never[];approval:"section_move";locked:boolean};
-type MoveCommand={id:string;book_id:string;status:string;actor_id:string;preview_hash:string;preview:MovePreview;payload:{section:string;type:string;incoming:boolean};result:{entryId:string}|null};
+type MovePreview={title:string;details:{name:string;occurredOn:string;direction:string;amountMinor:string;custody?:string;destinationHolder?:string};effects:Effect[];values:never[];after:never[];approval:"section_move";locked:boolean};
+type MoveCommand={id:string;book_id:string;status:string;actor_id:string;preview_hash:string;preview:MovePreview;payload:{section:string;type:string;incoming:boolean;custody?:Request["custody"]};result:{entryId:string}|null};
 
 async function books(db:Connection,shared:string){
  const {rows}=await db.query(`select id,kind,currency,start_date::text,app.book_today(id)::text today,
@@ -25,7 +30,7 @@ async function books(db:Connection,shared:string){
 }
 export async function moveOptions(db:Connection,shared:string){
  const {personal}=await books(db,shared);
- return (await db.query(`select s.id,s.name,s.type,b.kind from app.sections s join app.books b on b.id=s.book_id
+ return (await db.query(`select s.id,s.name,s.type,s.holder_name,b.kind from app.sections s join app.books b on b.id=s.book_id
  where s.book_id in ($1,$2) and coalesce(s.operator_member_id=app.my_member_id(s.book_id),s.created_by=app.current_user_id())
  and s.currency=b.currency and s.archived_at is null and s.type in ('bank','hold','investment','physical','other') order by s.name,s.id`,[shared,personal.id])).rows;
 }
@@ -35,11 +40,13 @@ async function calculate(db:Connection,shared:string,p:Request,destination:strin
  const into=p.direction==="into_partnership";
  const from=into?personal:partnership,to=into?partnership:personal;
  for(const b of [from,to])if(!b.start_date||p.occurredOn<b.start_date||p.occurredOn>b.today)throw new HttpError(422,"DATE_OUTSIDE_BOOK");
- const {rows:[s]}=await db.query(`select id,name,type,currency,quantity_unit from app.sections where id=$1 and book_id=$2 and archived_at is null
+ const {rows:[s]}=await db.query(`select id,name,type,currency,quantity_unit,holder_name from app.sections where id=$1 and book_id=$2 and archived_at is null
  and coalesce(operator_member_id=app.my_member_id(book_id),created_by=app.current_user_id())
  and type in ('investment','physical','other','hold','bank')`,[p.section,from.id]);
  if(!s)throw new HttpError(404,"SOURCE_SECTION_UNAVAILABLE");
  if(s.currency!==from.currency)throw new HttpError(422,"MOVE_CURRENCY_MISMATCH");
+ if(p.custody&&s.type!=="physical")throw new HttpError(422,"CUSTODY_REQUIRES_PHYSICAL_ASSET");
+ const holder=p.custody?.mode==="keep"?s.holder_name:p.custody?.mode==="change"?p.custody.holder:null;
  const later=await db.query(`select 1 from app.entries e join app.entry_lines l on e.id=l.entry_id
  where l.section_id=$1 and e.occurred_on>$2 union all select 1 from app.valuations where section_id=$1 and as_of>$2 limit 1`,[s.id,p.occurredOn]);
  if(later.rowCount)throw new HttpError(409,"LATER_SECTION_ACTIVITY");
@@ -60,8 +67,8 @@ async function calculate(db:Connection,shared:string,p:Request,destination:strin
  const out=[line("capital_withdrawal",value,{member_id:from.member}),line(account,-cost,{section_id:s.id,...(quantity&&quantity!=="0"?{quantity:"-"+quantity}:{}),...(owned?{value_delta:String(-current)}:{})})];
  if(owned&&cost!==value)out.push(line("investment_gain",cost-value,{section_id:s.id}));
  const incoming=[line(account,value,{section_id:destination,...(quantity&&quantity!=="0"?{quantity}:{}),...(owned?{value_delta:String(value)}:{})}),line("capital_contribution",-value,{member_id:to.member})];
- const build=(inbound:boolean):MovePreview=>({title:"Move "+s.name+(into?" into the partnership":" into the personal book"),details:{name:s.name,occurredOn:p.occurredOn,direction:p.direction,amountMinor:p.amountMinor,...(s.quantity_unit?{unit:s.quantity_unit}:{})},effects:(inbound?incoming:out).filter(l=>BigInt(l.amount_minor)!==0n||BigInt(l.value_delta??0)!==0n),values:[],after:[],approval:"section_move",locked:!!(inbound?to:from).locked&&p.occurredOn<=(inbound?to:from).locked});
- return {personal,partnership,type:s.type,unit:s.quantity_unit,sharedPreview:build(into),personalPreview:build(!into)};
+ const build=(inbound:boolean):MovePreview=>({title:"Move "+s.name+(into?" into the partnership":" into the personal book"),details:{name:s.name,occurredOn:p.occurredOn,direction:p.direction,amountMinor:p.amountMinor,...(s.quantity_unit?{unit:s.quantity_unit}:{}),...(p.custody?{custody:p.custody.mode,destinationHolder:holder??""}:{})},effects:(inbound?incoming:out).filter(l=>BigInt(l.amount_minor)!==0n||BigInt(l.value_delta??0)!==0n),values:[],after:[],approval:"section_move",locked:!!(inbound?to:from).locked&&p.occurredOn<=(inbound?to:from).locked});
+ return {personal,partnership,type:s.type,unit:s.quantity_unit,holder,sharedPreview:build(into),personalPreview:build(!into)};
 }
 const selectCommand="select id,book_id,status,actor_id,preview_hash,preview,payload,result from app.commands";
 async function pair(db:Connection,shared:string,id:string){
@@ -75,13 +82,13 @@ export async function draftMove(db:Connection,shared:string,raw:unknown){
  const p=request.parse(raw),existing=await pair(db,shared,p.id);
  if(existing){
   const {main,own}=existing,d=main.preview.details;
-  if(d.direction!==p.direction||d.amountMinor!==p.amountMinor||d.occurredOn!==p.occurredOn||(main.payload.incoming?own:main).payload.section!==p.section)throw new HttpError(409,"ID_REUSED");
+  if(main.payload.custody?.mode!==p.custody?.mode||(p.custody?.mode==="change"&&p.custody.holder!==d.destinationHolder)||d.direction!==p.direction||d.amountMinor!==p.amountMinor||d.occurredOn!==p.occurredOn||(main.payload.incoming?own:main).payload.section!==p.section)throw new HttpError(409,"ID_REUSED");
   return main;
  }
  const dest=crypto.randomUUID(),calc=await calculate(db,shared,p,dest),into=p.direction==="into_partnership";
  async function save(id:string,book:string,incoming:boolean,pv:MovePreview,personal:boolean){
   const {rows:[c]}=await db.query<MoveCommand>("insert into app.commands(id,book_id,actor_id,type,payload,source,source_key,preview) values($1,$2,app.current_user_id(),$3,$4,'form',$5,$6) returning id,preview_hash,preview,status",
-   [id,book,personal?"section.move.personal":"section.move",JSON.stringify({section:incoming?dest:p.section,type:calc.type,incoming}),personal?"move:"+p.id:null,JSON.stringify(pv)]);
+   [id,book,personal?"section.move.personal":"section.move",JSON.stringify({section:incoming?dest:p.section,type:calc.type,incoming,custody:p.custody}),personal?"move:"+p.id:null,JSON.stringify(pv)]);
   return c;
  }
  await save(crypto.randomUUID(),calc.personal.id,!into,calc.personalPreview,true);
@@ -99,7 +106,7 @@ export async function confirmMove(db:Connection,shared:string,id:string,hash:str
  if(main.status==="posted")return {id,status:"posted",result:main.result};
  if(!["draft","needs_approval"].includes(main.status))throw new HttpError(409,"COMMAND_CLOSED");
  const d=main.preview.details,src=main.payload.incoming?own:main,dst=src===own?main:own;
- const calc=await calculate(db,shared,request.parse({id,section:src.payload.section,direction:d.direction,amountMinor:d.amountMinor,occurredOn:d.occurredOn}),dst.payload.section);
+ const calc=await calculate(db,shared,request.parse({id,custody:main.payload.custody,section:src.payload.section,direction:d.direction,amountMinor:d.amountMinor,occurredOn:d.occurredOn}),dst.payload.section);
  if(!(await db.query("select $1::jsonb=$2::jsonb and $3::jsonb=$4::jsonb as same",[main.preview,calc.sharedPreview,own.preview,calc.personalPreview])).rows[0].same)throw new HttpError(409,"MOVE_PREVIEW_STALE");
  if(main.status==="draft"){
   const a=await approve(db,main);
@@ -110,7 +117,7 @@ export async function confirmMove(db:Connection,shared:string,id:string,hash:str
  if(a?.status!=="approved")throw new HttpError(409,"APPROVAL_REQUIRED");
  const personalApproval=await approve(db,own);
  if(personalApproval.status!=="approved")throw new HttpError(409,"APPROVAL_REQUIRED");
- await db.query("insert into app.sections(id,book_id,name,type,currency,quantity_unit) values($1,$2,$3,$4,$5,$6)",[dst.payload.section,dst.book_id,d.name,dst.payload.type,calc.partnership.currency,calc.unit]);
+ await db.query("insert into app.sections(id,book_id,name,type,currency,quantity_unit,holder_name) values($1,$2,$3,$4,$5,$6,$7)",[dst.payload.section,dst.book_id,d.name,dst.payload.type,calc.partnership.currency,calc.unit,calc.holder]);
  let entryId="";
  for(const c of [src,dst]){
   const {rows:[e]}=await db.query("insert into app.entries(book_id,kind,occurred_on,amount_minor,command_id,approval_id,note,link_id) values($1,'section_move',$2,$3,$4,$5,$6,$7) returning id",[c.book_id,d.occurredOn,d.amountMinor,c.id,c.id===id?a.id:personalApproval.approval_id,c.preview.title,id]);

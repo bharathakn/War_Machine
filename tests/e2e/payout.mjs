@@ -14,6 +14,11 @@ export async function verifyPayout({A,B,C,base,book,day,bank,origin,ok,response,
  assert.equal((await response(A.context,choice,"POST",{withdrawMinor:String(BigInt(mine.amount_minor)+1n)})).status,422);
 
  await A.page.goto(origin+"/workspace?tab=home&book="+book);
+ const profitRow=A.page.getByRole("row",{name:/^Realised profit /});
+ assert(BigInt(start.totals.realised)>0n);
+ assert(start.performance.start>day);
+ assert.equal(start.performance.realised,start.totals.realised);
+ await profitRow.getByRole("cell",{name:"₹0.00",exact:true}).waitFor();
  const panel=A.page.locator("section").filter({has:A.page.getByRole("heading",{name:"Allocated profit"})}).last();
  await panel.locator("summary").first().click();
  await panel.getByLabel("My choice").selectOption("withdraw");
@@ -42,6 +47,7 @@ export async function verifyPayout({A,B,C,base,book,day,bank,origin,ok,response,
  assert.equal(posted.status,"posted");
  await confirm(A.context,payout);
  const after=await snapshot(),share=after.splitChoices.find(s=>s.member_id===mine.member_id);
+ assert.equal(BigInt(after.performance.paid_out)-BigInt(start.performance.paid_out),6000n);
  assert.equal(share.paid_minor,"6000");assert.equal(share.available_minor,"4000");
  assert.equal(after.totals.bank,String(BigInt(start.totals.bank)-6000n));assert.equal(after.totals.realised,start.totals.realised);
  assert.equal((await response(A.context,choice,"POST",{withdrawMinor:"5999"})).status,422);

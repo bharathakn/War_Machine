@@ -24,7 +24,21 @@ export async function verifyPersonalHome({A,B,C,ok,response,day,origin}){
  assert.equal((await response(C.context,base+"/my-drafts")).status,404);
  const outsider=await home(C.context);
  assert(!outsider.summary.cards.some(c=>c.id===id));assert(!outsider.summary.totals.some(t=>t.currency==="JPY"));
- await A.page.goto(origin+"/workspace?tab=home&book="+personal.id);
+ await A.page.goto(origin+"/");
+ await A.page.getByRole("region",{name:"My partnerships"}).waitFor();
+ assert.equal(await A.page.locator(".showcase button").count(),Math.min(3,(await home(A.context)).summary.cards.length));
+ await A.page.getByRole("button",{name:"New partnership"}).click();
+ const dialog=A.page.getByRole("dialog");
+ await dialog.getByLabel("Partnership name").fill("New test partnership");
+ await dialog.getByRole("button",{name:"Create partnership"}).click();
+ await A.page.locator(".showcase .position0").filter({hasText:"New test partnership"}).click();
+ await A.page.getByRole("button",{name:"Give a loan",exact:true}).click();
+ await A.page.getByRole("heading",{name:"New test partnership",exact:true}).waitFor();
+ await A.page.getByRole("button",{name:"Open setup"}).waitFor();
+ await A.page.getByRole("button",{name:"Profile",exact:true}).click();
+ await A.page.getByRole("button",{name:"Edit profile"}).click();
+ await A.page.getByLabel("Full name").waitFor();
+ await A.page.goto(origin+"/workspace?tab=personal&book="+personal.id);
  await A.page.getByRole("heading",{name:"My position",exact:true}).waitFor();
  const tasks=A.page.locator("section").filter({has:A.page.getByRole("heading",{name:"Needs my attention"})}).last();
  await tasks.locator(".row").filter({hasText:"Yen partnership"}).getByRole("button",{name:"Saved drafts (1)"}).click();
@@ -49,7 +63,8 @@ export async function verifyPersonalHome({A,B,C,ok,response,day,origin}){
  await ok(A.context,"/api/v1/invitations/decide","POST",{id:claim.id,action:"revoke"});
  assert(!(await home(A.context)).summary.claims.some(i=>i.id===claim.id));
  await A.page.getByRole("button",{name:"Home",exact:true}).click();
- await A.page.getByRole("heading",{name:"My partnerships"}).waitFor();
- await A.page.getByRole("button",{name:"Yen partnership",exact:true}).click();
+ await A.page.getByRole("region",{name:"My partnerships"}).waitFor();
+ await A.page.getByRole("button",{name:"Partnerships",exact:true}).click();
+ await A.page.getByRole("button",{name:/Yen partnership/}).click();
  await A.page.reload();assert.equal(await A.page.getByLabel("Current book").inputValue(),id);
 }

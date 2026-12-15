@@ -1,8 +1,8 @@
 # Next build and owner checklist
 
-**11 December 2026** · [Current website and screen guide](README.md) · [Engineering and verification](ENGINEERING.md)
+**12 December 2026** · [Current website and screen guide](README.md) · [Engineering and verification](ENGINEERING.md)
 
-**Next coding phase.** Build the personal Home summary across partnerships, with totals grouped by currency and a needs-attention list. Then complete holding groups, timeline filters and custody choices for moved physical assets. Each partner can now choose how much allocated profit to retain or withdraw on the partnership Home screen. [Payout walkthrough](ENGINEERING.md#profit-choices-and-payouts)
+**Next phase — partner review.** Use the local two-window walkthrough with fictional records and collect both partners’ suggestions. The [local acceptance record](LOCAL-ACCEPTANCE.md) lists the screen and role coverage, changes made during review and outstanding presentation details. Private staging follows separately when the partners choose to connect services.
 
 ## Bring your suggestions to the local review
 
@@ -68,7 +68,7 @@ The two-book test starts with a ₹6,000 transfer, returns ₹6,400, then revise
 
 | Proposed phase | Deliverable and dependencies | Acceptance evidence | Suggested development model |
 |---|---|---|---|
-| Remaining product-plan workflows | Build the personal Home summary and the holdings and timeline workflows below. | A partner can carry out each agreed action on a narrow screen and verify its effect on the book. | GPT-6.2 Sol medium or Sonnet for UI. GPT-6.2 Astra high or Opus for permission or accounting changes. |
+| Remaining product-plan workflows | Review the local acceptance results with the two partners and capture requested changes. | A partner can carry out each agreed action on a narrow screen and verify its effect on the book. | GPT-6.2 Sol medium or Sonnet for UI. GPT-6.2 Astra high or Opus for permission or accounting changes. |
 | Local release rehearsal | Run the compiler, build, domain/database/browser suites and encrypted restore. Test both partners’ ordinary journeys with fictional data and capture unresolved discrepancies. | Agreed balances from both accounts, repeatable tests, a readable restored receipt and matching ledger watermarks. | GPT-6.2 Sol for interaction changes and GPT-6.2 Astra high or Opus for recovery review |
 | Local review and agreed screen changes | Review both partners’ notes, identify the first changes and keep the two-person local demo usable. Independent presentation fixes can proceed without waiting for IPO work. | Each accepted suggestion has a screen, an expected outcome and a two-partner check where applicable. | GPT-6.2 Sol medium or Claude Sonnet for screen and form work |
 | Private staging and owner acceptance | After the partners decide to go online, connect the chosen accounts, run the staging checker, rehearse a migration and test the devices and inboxes. | Both partners verify access, privacy, delivery and installation. An owner retrieves and decrypts a published private backup. The free-tier suitability decision is recorded before release. | GPT-6.2 Sol medium or Sonnet for setup, GPT-6.2 Astra high or Opus for release review |
@@ -81,9 +81,9 @@ The remaining screen work is listed below. Native-currency entries, valuation co
 
 | Product area | Current evidence | Remaining work to confirm or build |
 |---|---|---|
-| Personal Home and partnership dashboard | Home shows the selected book, its totals, holdings, partner capital and recent activity. | Review the specified cross-partnership personal summary, needs-attention list, purpose targets and current-period versus all-time performance. [Screen requirements](../../PLANNING.md#84-what-each-main-screen-shows) |
-| Holdings and timeline | Holdings include cost, value, quantity and holder where applicable. Timeline paginates records and shows attachments and correction actions. | Review user-defined holding groups, section performance, timeline filters by section/person/type/date and the expanded posting history. [Screen implementation](../../src/ui/book-panels.tsx) |
-| Custody after a move | The destination receives the physical quantity and unit. Its optional custodian field starts empty even when the source names a holder. | Decide what the other book should show when the physical holder stays the same or changes. Add that choice to the move preview and test it in both directions. [Move implementation](../../src/server/moves.ts) |
+| Personal Home and partnership dashboard | Personal Home shows the member’s position by currency, partnership cards and work awaiting that member. Partnership Home also shows reserve targets, current-period and all-time performance, and reinvestment choices versus posted payouts. | Review the partner capital breakdown, loan and IPO summaries, and links into supporting records with the partners. [Screen requirements](../../PLANNING.md#84-what-each-main-screen-shows) |
+| Holdings and timeline | Holdings groups every section and shows its balance or performance, valuation date and physical or native-currency details where applicable. Timeline supports combined filters, pagination, signed postings and correction history. | Review these screens with both partners using the local walkthrough. [Screen implementation](../../src/ui/book-panels.tsx) |
+| Custody after a move | The proposal shows the destination holder. The approved move carries the full quantity, unit and chosen custody into the destination. | Review custody wording during the local walkthrough. [Move implementation](../../src/server/moves.ts) |
 | Real communications and app installation | Local email capture, consent-based assistant, notification preferences, service worker and offline screen exist. | Test hosted delivery to both inboxes, Google consent, provider failure behaviour, installation and push on the actual phones. [Staging checker](../../scripts/staging-check.mjs) |
 | Full design acceptance | The plan supplies the complete requirement list, worked example and database dictionary. | Reconcile the remaining screen and role details against the plan as each area is reviewed. Record the UI action or tested result for each item accepted. [Design coverage index](../technical/24-plan-coverage.md) |
 

@@ -20,7 +20,7 @@ export interface PersonalSummary {
 }
 
 export function PersonalHome({home,personal,open,done}:{home:HomeData;personal:string;open:(book:string,tab:Destination)=>void;done:()=>void}){
- const {totals,cards,attention,claims}=home.summary;
+ const {totals,attention,claims}=home.summary;
  const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const name=(id:string)=>home.books.find(b=>b.id===id)?.name;
  async function decide(path:string,body:Record<string,string>){
@@ -36,11 +36,6 @@ export function PersonalHome({home,personal,open,done}:{home:HomeData;personal:s
     <div className="tile"><small>I owe on linked loans</small><strong>{money(t.payable)}</strong></div>
    </div></div>;
   })}<small>Partnership capital excludes unshared profit. Owed to me includes my personal book’s share of outstanding loans and reimbursements due to me.</small></section>
-  <section className="panel"><h2>My partnerships</h2>{!cards.length&&<button onClick={()=>open(personal,"partnerships")}>Open partnerships</button>}
-   {cards.map(c=>{const money=(n:string)=>displayMoney(n,c.currency,c.decimals);
-    const count=attention.filter(a=>a.book_id===c.id).reduce((n,a)=>n+a.count,0)+claims.filter(a=>a.book_id===c.id).length;
-    return <article key={c.id}><button onClick={()=>open(c.id,"home")}>{c.name}</button><p>{c.currency} · My capital {money(c.capital)} · Book value {money(c.total_value)} · Free cash {money(c.free_cash)} · Needs attention {count}</p></article>;
-   })}</section>
   <section className="panel"><h2>Needs my attention</h2>
    {!attention.length&&!claims.length&&!home.invites.length&&<p>Nothing waiting for you.</p>}
    {attention.map(a=><div key={a.book_id+a.kind} className="row"><span>{name(a.book_id)}</span><button onClick={()=>open(a.book_id,tasks[a.kind][1])}>{tasks[a.kind][0]} ({a.count})</button></div>)}

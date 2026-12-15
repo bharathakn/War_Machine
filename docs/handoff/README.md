@@ -1,6 +1,6 @@
 # War Machine · Local build handoff
 
-**11 December 2026 · For the two partners and the next developer**
+**12 December 2026 · For the two partners and the next developer**
 
 War Machine currently runs as a private local website. Each partner has a personal ledger and can belong to the same partnership book. You can enter opening balances, record activity, vote on changes, track loans and IPOs, split profit, check a statement and export the books. The local demo uses two fictional people and starts with an empty partnership ledger. Your own opening figures and sign-off are still ahead.
 
@@ -35,7 +35,7 @@ The current-book selector changes the ledger you are viewing. On a narrow screen
 | Add entry | Choose a transaction or start an English draft. Enter the date and amounts, inspect the preview, then confirm or request approval. |
 | Loans | Work with loans in the current book. A linked borrower or co-funder also has a limited view of their own arrangement. |
 | Joint deals | Configure deals, parties, sharing ratios, rounds and labelled application accounts. Record round activity, inspect outcomes, review shared activity and handle offered entries. |
-| Timeline | Read dated postings, expand them to see attached evidence, acknowledge or dispute an entry, and propose a correction. |
+| Timeline | Filter by section, person, type, date range and record status. Expand a record to see signed postings, notes, evidence and correction history. Writers can acknowledge, dispute or propose a correction. |
 | Approvals | Inspect pending requests and the changes they cover. Vote and complete an approved posting where a separate confirmation is required. |
 | Checks | Compare a recorded balance with evidence as of a date. Inspect differences and track issues through resolution. |
 | Notifications | Read account events. Delivery channel preferences and device push controls are under **Me**. |
@@ -85,4 +85,16 @@ The English assistant recognises common income, spending, transfer, contribution
 
 ## What still needs evidence
 
-Both partners still need to try these workflows against their own expectations. Local browser and database checks use fictional data. Physical phone installation and push, hosted email, Google sign-in, private cloud storage and recovery from an actually published backup need their own rehearsals. On partnership Home, **Allocated profit** lets each partner choose how much to retain or withdraw and track approved payments. The next build is the cross-partnership personal Home summary. Partner feedback follows the build. [Verification record](ENGINEERING.md#verification-record) · [Next build and owner checklist](NEXT-STEPS.md)
+Both partners still need to try these workflows against their own expectations. Local browser and database checks use fictional data. Physical phone installation and push, hosted email, Google sign-in, private cloud storage and recovery from an actually published backup need their own rehearsals. On partnership Home, **Allocated profit** lets each partner choose how much to retain or withdraw and track approved payments. Personal Home brings together partnership capital, personal receivables, linked borrowing and outstanding tasks by book. Open **Home → Holdings** for book-specific groups and per-section performance. Open **Timeline** to trace a posting or review a corrected valuation. In partnership **Setup**, physical moves let you keep, change or leave the destination holder unnamed. Partnership Home shows purpose targets and compares performance since the last locked split with all-time performance. [Dashboard walkthrough](ENGINEERING.md#partnership-dashboard) [Custody walkthrough](ENGINEERING.md#custody-on-physical-asset-moves) Partner feedback follows the build. [Verification record](ENGINEERING.md#verification-record) · [Next build and owner checklist](NEXT-STEPS.md)
+
+The [local acceptance record](LOCAL-ACCEPTANCE.md) covers the twelve workspace tabs, role-specific controls, dashboard drill-downs and book change history.
+
+## Partnership-first home and profile menu
+
+13 December 2026 · Open the local homepage at [localhost:3000](http://localhost:3000). Signed-out visitors see fictional partnership cards. The profile icon offers login and password recovery. A verified session opens the workspace directly.
+
+After sign-in, **Home** keeps the landing page and replaces the sample cards with your partnerships. Use **New partnership** (the plus button on mobile) to create a book. Its card appears in the center. Select any visible card to open that partnership. The arrows browse the carousel and **Partnerships** lists every book. **Holdings** and **Timeline** follow the centered partnership. With no partnerships, they use your personal ledger.
+
+Inside the partnership, choose **Give a loan** to enter a loan for that book or **View loans** to review existing loans. The setup link helps new books establish an opening date, bank, loans section and borrower. **Home** returns to the carousel. **Personal ledger** opens your personal dashboard and invitations. Use **Profile → Edit profile** to manage personal details and visibility. The profile menu also offers sign-out.
+
+The design draws on [Ramp Design](https://ramp.design/) for spacing and card presentation. The [mountain photograph](https://images.unsplash.com/photo-1464822759023-fed622ff2c3b) is stored locally. Production build, static checks, desktop and mobile login previews and the two-partner browser suite passed.

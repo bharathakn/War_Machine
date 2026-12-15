@@ -1,6 +1,6 @@
 # Engineering, local testing and verification
 
-**11 December 2026** · [Build record and screen guide](README.md) · [Next build and owner checklist](NEXT-STEPS.md)
+**12 December 2026** · [Build record and screen guide](README.md) · [Next build and owner checklist](NEXT-STEPS.md)
 
 ## Run a two-partner local review
 
@@ -148,3 +148,82 @@ On 11 December 2026 the production build, type checks, domain tests and two-part
 The available amount is limited by both the outstanding request for the split and the member’s total unpaid allocated profit. Earlier payouts without a split reference still reduce that overall limit. Historical full-withdraw choices retain their full-share meaning. Losses and zero allocations appear without a payout form. The book lock serialises changes and confirmations, including repeat requests. [Choice and attribution rules](../../db/migrations/29_profit_choices.sql) · [Payout limits](../../src/server/payouts.ts) · [Two-partner scenario](../../tests/e2e/payout.mjs)
 
 The local two-partner browser scenario passed on 11 December 2026. One partner retained their share. The other requested ₹100, approved a ₹60 payment with their partner, and saw ₹40 available. Lowering the choice to ₹50 before posting blocked the previously approved ₹60 payment. Reconfirming a posted payment moved cash once, and reversing it restored the ₹100 availability. The production build, type checks, domain tests and database regression suite passed.
+
+## Personal Home
+
+Open **Home** in the workspace navigation. **My position** has one row per currency. **My partnerships** shows each active partnership’s total value and free cash alongside your own capital. Open a card to enter that book. The selected book stays in the URL when you refresh. Your personal holdings and timeline remain below the summary.
+
+| Figure | What contributes |
+|---|---|
+| My partnership capital | Your posted contributions and allocations, less withdrawals and payouts, across your active partnerships in the same currency. Unshared profit enters your capital only after allocation. |
+| Owed to me | The personal book’s funded portion of outstanding loans plus member reimbursements due to you. |
+| I owe on linked loans | Outstanding principal on loans linked to you as borrower. The calculation follows posted payments, write-offs, defaults and reversals. |
+
+**Needs my attention** groups tasks by book. Open a saved draft to review its stored preview and confirm it, or open the relevant approval, loan, issue, allocation or copy screen. Payment schedules and reminders use the same due calculation. Incoming invitations and claimed invitations show the actions available to the signed-in person.
+
+The browser scenario uses an INR book and a separate JPY partnership. A member contributes ¥1,234 and records ¥987 of income. The book then has ¥2,221 free cash and the member still has ¥1,234 capital. The other partner sees their own capital and pending vote. A borrower outside that partnership has access only to their linked loan information. [Browser scenario](../../tests/e2e/personal-home.mjs) · [Summary calculation and task selection](../../src/server/personal-home.ts)
+
+The local browser suite passed on 12 December 2026, including the JPY and INR comparison, draft resumption, invitation handling and cross-account access checks. The production build, TypeScript checks, domain tests and database regression suite passed for this phase.
+
+## Holdings
+
+Open a personal or partnership book and choose **Home → Holdings**. Existing sections start under **Ungrouped** unless they already have a heading. An administrator or member can create and rename a heading, choose it when creating a section, or use **Change heading** on an existing section. Choose **Ungrouped** to remove its assignment. Empty headings remain available. Viewers can read the figures. CSV and Excel exports include a Headings table and the heading identifier on each section.
+
+| Section type | What the row shows |
+|---|---|
+| Investment, physical and other | Deposits, withdrawals, current value, remaining cost, profit and last valuation date. Profit equals current value plus withdrawals less deposits. A value based on cost, an estimated statement, or movements since the latest effective statement is marked estimated. |
+| Bank and cash | Money in, money out and cash balance. Moving money between purposes inside one bank leaves these flows unchanged. Foreign banks also show the recorded native balance. |
+| Hold | Money in, money out, balance on hold and the result of forfeitures. |
+| Loans | Principal funded by this book, its share of principal repaid and outstanding, and net loan income including recorded write-offs and recoveries. |
+| Joint deal | Cash sent and received by the book, blocked or allotted funds at cost, and allocated deal profit. |
+
+A row also shows the last recorded check when available. Physical quantities, their units and the named holder come from the section and ledger. Foreign statements retain their native amount and rate alongside book-currency performance. Grouping changes only the section’s heading.
+
+Local verification passed the production build, static checks, unit tests, database suite and two-partner browser suite. The database suite exercised 2,640 operations with zero discrepancies. Browser checks covered regrouping a foreign holding on mobile while preserving its ₹70.63 profit, viewer access, co-funded loan balances, settled IPO figures and heading exports.
+
+In the INR/JPY walkthrough, a ₹555 opening deposit, a corrected ₹625.63 valuation, and a subsequent ₹62.50 withdrawal leave an estimated ₹563.13 holding value and ₹70.63 profit. The mobile scenario moves the holding from Ungrouped into a custom heading, checks the same figures from the other partner’s account, and checks read-only and cross-book permissions. [Holdings read model](../../src/server/holdings.ts) · [Mobile scenario](../../tests/e2e/currency.mjs)
+
+## Timeline
+
+Open **Home → Timeline** in the book you want to review. Select any combination of section, person, entry type, inclusive start and end dates, and record status. Choose **Apply filters**. **Older** and **Newer** retain the applied filters and move through 50 matching records at a time, newest recording first. Applying or clearing filters returns to the first page.
+
+- Dates refer to the day of the transaction or valuation. The expanded card separately identifies who recorded it and when, in the book’s time zone.
+- Person matches the recorder, a member or party on a posting, or a borrower, funder or deal participant associated through that posting. Filter options include historical sections and members so earlier entries remain findable.
+- An entry shows both sides in posting order, with signed book-currency amounts and any recorded foreign-currency details. Notes, references, evidence, correction proposals and directly related reversal or replacement record numbers appear when available.
+- A valuation shows the section and statement value. Select **Reversed or superseded** to find an earlier valuation and expand it to see the number of the record that revised it.
+- A viewer can inspect the same history. Evidence uploads, acknowledgements, disputes and correction proposals remain available to writers.
+
+The book-scoped queries use the existing ledger, valuation and correction records. This phase requires no new migration, account, API key or hosted service. [Timeline queries](../../src/server/timeline.ts) · [Workspace screen](../../src/ui/book-panels.tsx)
+
+Local verification passed the production build, static checks, unit tests and full browser suite. In a 390-pixel viewport, a viewer combined all six filter fields, opened the superseded ₹615.62 valuation, found its revision record number and cleared the filters. API checks compared a filtered cursor page with the expected remaining records and verified that a withdrawal’s signed postings sum to zero.
+
+## Custody on physical asset moves
+
+1. In the partnership book, open **Setup → Move a section between books**. Select a direction and a physical section.
+2. Under **Destination custody**, keep the current holder, name a destination holder, or leave the holder unnamed. Keeping is preselected. When the source has no holder, keeping leaves that field empty.
+3. Enter the move date and agreed value, then select **Preview move**. The preview identifies the destination holder in both directions, including moves into the personal book. Choosing an unnamed holder leaves the source holder’s name out of the proposal.
+4. Request approval. The other partner can read the same destination holder in **Approvals** before voting. After approval, the proposer selects **Move now**. Open **Holdings** in the destination book to see the quantity, unit and named holder.
+
+The paired commands store the custody instruction and their hashed previews record the resolved destination holder. Confirmation recalculates the previews before posting. If a retained holder changes after preview, the proposer needs a fresh proposal. Reusing a request ID with a different custody instruction is rejected. Proposals created before this feature retain their original unnamed destination. The source section is archived with its recorded holder. Posting uses the existing transaction and section schema.
+
+Local verification passed the production build, static checks, unit tests and two-partner browser suite. The test moved 20.12345678 grams from a personal book into the partnership with its existing holder, checked the partner’s approval screen, and returned the asset to a different named holder with the full quantity intact. Separate checks covered an unnamed preview, a request without custody information and a conflicting retry.
+
+## Partnership dashboard
+
+Open the partnership book on **Home**. Under **Purpose targets**, each active user-defined purpose shows its reserved cash across all banks in the book. Free cash and money on hold appear separately. A purpose with no postings shows zero reserved. **Setup → Add purpose** accepts an optional target in the book currency. Writers can edit it on Home or clear it by saving an empty field. Zero is a valid target. Changing a target changes only the goal. To move cash into or out of the reserve, use **Change a reserve** in Add entry.
+
+**Partnership performance** compares all-time results with the current period. The current period begins on the book’s opening date or the day after its latest locked split and ends on the book’s local date. A split through today leaves the new period empty. Each current-period figure is the change in the corresponding book total since the prior day’s closing balance. This includes the change in unrealised gain from recorded valuations. Net profit on this screen combines realised profit and unrealised gain or loss. Interest and spending already contribute to realised profit. Each profit split uses the basis chosen in its own proposal.
+
+**Profit allocations to date** counts the positive amounts members have explicitly chosen to retain. A partial withdrawal choice retains the balance of that allocation. Paid out is the total of posted capital payouts after reversals and includes earlier payouts without an allocation link. A request to withdraw money is separate from a posted payment.
+
+This phase uses the existing purpose target column, book totals, member capital and split records. No database migration or external service is required. [Dashboard screen](../../src/ui/partnership-dashboard.tsx) · [Book queries](../../src/server/books.ts)
+
+Local verification passed the production build, static checks, unit tests and full two-partner browser suite. With ₹40 reserved, the mobile dashboard showed ₹60 still needed for a ₹100 target and ₹10 above a revised ₹30 target. Clearing the target preserved the reserve. A viewer could read the balance and could not edit the target. After a split through today, current-period realised profit was zero while all-time profit remained positive. A posted ₹60 payout increased the paid-out total by exactly ₹60.
+
+## Local screen and role acceptance
+
+The [local acceptance record](LOCAL-ACCEPTANCE.md) maps the workspace tabs to the administrator, member and viewer checks. It covers the latest section check, partner capital components, loan and IPO summaries, purpose and performance drill-downs, the book audit screen, and amount entry. The work reuses existing ledger and audit records. It requires no new migration or hosted account.
+
+The book audit API pages by decreasing event ID and returns event metadata and changed field names. Readers can inspect a book they belong to. Events in the personal audit chain are excluded. Timeline filtering uses the original signed postings, section valuations and book dates.
+
+The local ledger reconciled the worked example to ₹1,67,100. All 20 database paths passed. The differential test compared 2,640 random operations across 480 dates, with zero discrepancies or reported integrity problems.
