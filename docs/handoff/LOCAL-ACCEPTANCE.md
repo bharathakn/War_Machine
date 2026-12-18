@@ -4,7 +4,7 @@
 
 ## What the partners can review
 
-Open a partnership book on **Home**. Select total value, free cash, a performance amount or a purpose’s reserved balance to see the supporting Timeline records. A current-period performance link includes its date range. For an individual asset, open **Holdings → View section postings**. Section filters also follow loan and IPO postings associated indirectly through a loan or deal. Select **Clear filters** to return to the full timeline.
+Open a partnership on the **Dashboard**. Select free cash, a performance amount or a purpose’s reserved balance to see the supporting Timeline records. A current-period performance link includes its date range. For an individual asset, open **Holdings → View section postings**. Section filters also follow loan and IPO postings associated indirectly through a loan or deal. Select **Clear filters** to return to the full timeline.
 
 **Book activity** opens issues, pending approvals and the signed-in writer’s own saved drafts. The latest section check identifies the section, statement date and result. Estimated holding values are marked in the portfolio. Loan and IPO summaries include linked borrowers, overdue loans, amounts written off, funding and outstanding amounts by section, and open rounds. Partner capital shows contributions, share of contributions, withdrawals, allocations, payouts and reimbursements due.
 

@@ -6,7 +6,7 @@ import {SubmitForm} from "./forms";
 import {displayMoney} from "@/domain/money/format";
 import type {BookData} from "./types";
 
-interface Holding {
+export interface Holding {
  id:string;name:string;type:string;heading_id:string|null;currency:string;amount_minor:string;cost:string|null;
  deposited:string;withdrawn:string;profit:string|null;quantity:string|null;quantity_unit:string|null;holder_name:string|null;
  institution:string|null;operator_name:string|null;valued:string|null;estimated:boolean;checked_on:string|null;check_result:string|null;

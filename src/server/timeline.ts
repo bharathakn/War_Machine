@@ -63,7 +63,7 @@ export async function timeline(db:Connection,book:string,params:URLSearchParams)
  left join lateral (
   select jsonb_agg(line order by line_no) lines,jsonb_agg(line order by line_no) filter(where native_minor is not null) native
   from (select l.line_no,l.native_minor,jsonb_strip_nulls(jsonb_build_object(
-   'account',a.label,'section_id',l.section_id,'section',s.name,'purpose',purpose.name,
+   'account',a.label,'code',l.account,'value_delta',l.value_delta::text,'section_id',l.section_id,'section',s.name,'purpose',purpose.name,
    'person',coalesce(m.full_name,p.display_name),'amount_minor',l.amount_minor::text,
    'native_minor',l.native_minor::text,'native_currency',l.native_currency,'fx_rate',trim_scale(l.fx_rate)::text,
    'movement_native_abs',l.movement_native_abs::text,'movement_fx_rate',trim_scale(l.movement_fx_rate)::text)) line

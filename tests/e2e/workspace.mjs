@@ -49,6 +49,7 @@ try{
  async function person(handle){
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();
+  page.on("pageerror",error=>console.error(error.message));
   await page.goto(origin+"/sign-in?mode=register");
   await page.getByLabel("Full name").fill(handle+" Example");
   await page.getByLabel("Email",{exact:true}).fill(handle+"@example.test");
@@ -64,7 +65,7 @@ try{
   await page.getByLabel("Phone number").fill("+919876543210");
   await page.getByRole("checkbox").check();
   await page.getByRole("button",{name:"Create my personal book"}).click();
-  await page.getByRole("heading",{name:"Your money, together.",exact:true}).waitFor({timeout:8000}).catch(async e=>{throw new Error("Onboarding did not reach Home: "+(await page.locator("body").innerText()).slice(0,1200),{cause:e});});
+  await page.getByRole("heading",{name:"Dashboard",exact:true}).waitFor({timeout:8000}).catch(async e=>{throw new Error("Onboarding did not reach Home: "+(await page.locator("body").innerText()).slice(0,1200),{cause:e});});
   return {context,page};
  }
  const A=await person("partner_a"),B=await person("partner_b"),C=await person("outsider");
@@ -118,6 +119,17 @@ try{
  await A.page.locator('select[name="bank"]').selectOption(bank.id);
  const loan=await draft("loan.give",{bank:bank.id,loansSection:loans.id,borrower:borrower.id,member:data.book.member_id,amountMinor:"120000",basis:"none",style:"free_form",agreement:"yes",paymentMethod:method.id});
  assert.equal((await confirm(A.context,loan)).status,"posted");
+ await A.page.goto(origin+"/workspace?book="+book);
+ await A.page.getByRole("link",{name:/Loans/}).first().click();
+ await A.page.locator(".borrower summary").first().waitFor();
+ if(process.env.WM_TEST_SHOTS){
+  await A.page.setViewportSize({width:1536,height:1024});
+  await A.page.screenshot({path:process.env.WM_TEST_SHOTS+"/loans1536.png"});
+  await A.page.setViewportSize({width:390,height:844});
+ }
+ await A.page.locator(".borrower summary").filter({hasText:"Borrower C"}).filter({hasText:"₹1,200"}).click();
+ await A.page.getByRole("button",{name:"Record payment for Borrower C"}).click();
+ assert.equal(await A.page.locator('select[name="loan"]').inputValue(),loan.id);
  const invite=await ok(A.context,base+"/invitations","POST",{kind:"borrower",partyId:borrower.id,email:"outsider@example.test"});
  await ok(C.context,"/api/v1/invitations/accept","POST",{id:invite.id});
  const {shared}=await ok(C.context,"/api/v1/home");
@@ -144,7 +156,7 @@ try{
  await ok(C.context,"/api/v1/shared-loans/"+loan.id+"/respond","POST",{kind:"acknowledged",eventId:borrowerHistory.events.find(e=>e.kind==="payment").id});
  await C.page.goto(origin+"/workspace?tab=loans");
  await C.page.getByText("P1 · ₹1,200.00",{exact:true}).click();
- await C.page.getByText("Outstanding principal",{exact:true}).waitFor();
+ await C.page.getByRole("heading",{name:"Outstanding principal",exact:true}).waitFor();
  await C.page.getByText("UPI ID · synthetic@demo",{exact:true}).waitFor();
  await C.page.getByRole("button",{name:"Confirm shown balance",exact:true}).click();
  await C.page.getByText("You confirmed this balance.",{exact:true}).waitFor();

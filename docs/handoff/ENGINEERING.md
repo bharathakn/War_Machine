@@ -227,3 +227,16 @@ The [local acceptance record](LOCAL-ACCEPTANCE.md) maps the workspace tabs to th
 The book audit API pages by decreasing event ID and returns event metadata and changed field names. Readers can inspect a book they belong to. Events in the personal audit chain are excluded. Timeline filtering uses the original signed postings, section valuations and book dates.
 
 The local ledger reconciled the worked example to ₹1,67,100. All 20 database paths passed. The differential test compared 2,640 random operations across 480 dates, with zero discrepancies or reported integrity problems.
+
+## Dashboard, brokers and lending · 18 December 2026
+
+The [Dashboard](../../src/ui/welcome.tsx) uses the member-scoped home summary. It groups partnership totals by book currency and sums minor units with integers. Empty accounts use the personal currency precision from the summary. The signed-out view reveals no figures. The optional opening date, bank and loans section are saved in the same transaction as the new partnership. The existing admin policy governs book renaming.
+
+[Markets](../../src/ui/markets.tsx) uses the existing holdings and timeline APIs. The six initial cards are navigation choices and create no financial entries. Adding a broker finds or creates the corresponding heading in the current book while holding the book lock. A custom category uses an ordinary investment heading. Investment accounts named with an explicit Indian or US stock label can also be recognised when ungrouped or under Stocks. Other ungrouped investments remain visible. Holdings retains the underlying user-defined groups and lets a writer reassign an account.
+
+- Net invested equals deposits less withdrawals. Gain equals current value less net invested. A withdrawal changes market value by its proceeds. The released cost can differ from the proceeds.
+- Transaction history uses the signed section movement for investment accounts and cash postings for bank rows. It shows reversals and valuations, supports type filtering and pages by sequence. The transaction buttons use the same preview, confirmation, currency and approval code as Add entry.
+- [Lending](../../src/ui/lending.tsx) joins borrower balances to the current repayment schedule. The oldest unpaid instalment determines the next date. Arrears sum unpaid amounts strictly before the book date, after partial payments and component waivers. A free-form loan with no due date has no scheduled arrears.
+- No new database migration, market data provider or production configuration is required. The banner is a local WebP illustration. The header and app icons share the rabbit motif.
+
+[Market browser checks](../../tests/e2e/markets.mjs) exercise the dashboard, custom categories, Indian and US broker creation, reloads, withdrawals, manual FX, valuation history, viewer access and layout at 390 and 1536 pixels. Set WM_TEST_SHOTS to an existing directory for optional screenshots of disposable fixtures. The INR case deposits ₹500, withdraws ₹100 with ₹90 cost released and records ₹450 current value for a ₹50 gain. The USD case deposits $5 at ₹80 and records $6 at ₹82, yielding ₹492 current value and ₹92 gain.

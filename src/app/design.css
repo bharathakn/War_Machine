@@ -1,124 +1,208 @@
 :root {
  color-scheme:light;
- --paper:#fff;
- --bg:#f8f9fa;
- --soft:#eff1f2;
- --line:#dedfe1;
- --ink:#101113;
- --muted:#5d6065;
- --brand:#191b1d;
- --accent:#e1f51e;
- --slab:Arial,Helvetica,sans-serif;
+ --paper:#fff;--bg:#ecf6ee;--soft:#e5f3e7;--line:#bfd7c7;
+ --ink:#021e14;--brand:#075c2b;--muted:#43554d;--bad:#a32527;--slab:inherit;
+ --space:clamp(16px,1.4vw,24px);
 }
-body {font-family:Arial,Helvetica,sans-serif;letter-spacing:-.02em}
-h1,h2,h3 {font-weight:500;letter-spacing:-.05em}
-button,.button {border-radius:28px;font-weight:500;transition:background-color .18s,transform .22s}
-button:hover,.button:hover {background-color:#e9ebed}
-.primary,.sidenav button[aria-current=page] {background:var(--accent);color:#101113;border-color:transparent}
-.primary:hover {background:#cfe616}
-button:active,.button:active {transform:scale(.98)}
-.brand {font-size:22px;letter-spacing:-.06em}
-.mark {color:#101113;width:34px;height:34px}
-.mark path {stroke:var(--accent)}
-.welcome {overflow:hidden;background:#fafbfc;min-height:100svh}
-.welcome-head,.apphead,.welcome footer {display:flex;align-items:center;justify-content:space-between;padding:30px 5vw;gap:24px}
-.welcome-head nav,.user-tools,.slide-nav,.directory-title,.cover-top {display:flex;align-items:center}
-.welcome-head nav {gap:clamp(12px,2.4vw,44px)}
-.welcome-head nav button {padding:0;background:none;border:0;color:var(--muted);letter-spacing:-.025em}
-.welcome-head nav button:is(:hover,[aria-current]) {color:black}
-.welcome-head nav button[aria-current] {box-shadow:inset 0 -2px #151515;border-radius:0}
-.user-tools {gap:10px}
-.user-tools .button {min-height:48px;padding-inline:24px}
-.avatar,.slide-nav button {padding:0;width:48px;height:48px;border-radius:50%}
-#profile-options {position:fixed;inset:90px 5vw auto auto;margin:0;width:235px;border:1px solid var(--line);border-radius:20px;padding:12px;background:white;box-shadow:0 14px 50px #1519241c}
-#profile-options :is(a,button,strong) {display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;border:0;padding:12px;text-decoration:none;border-radius:10px;overflow-wrap:anywhere}
+body {min-height:100svh;letter-spacing:-.01em}
+h1,h2,h3,b,strong {font-weight:750}
+h1,h2,h3 {letter-spacing:-.025em}
+button,.button {border-radius:10px;transition:background-color .16s,border-color .16s}
+button:hover,.button:hover {background-color:var(--soft);border-color:#629374}
+.primary {background:linear-gradient(105deg,#09652f,#045023);color:white;border-color:transparent}
+.primary:hover {background:#087337}
+.apphead {padding:0 2.6%;min-height:clamp(60px,4.5vw,78px);border-color:#dae7dd;box-shadow:0 2px 9px #1037220a}
+.brand {font-size:clamp(22px,2.12vw,38px);gap:.32em;letter-spacing:-.035em;font-weight:760}
+.mark {color:var(--ink);width:1.52em;height:1.26em}
+.avatar,.icon-edit {background:none;border:0;padding:0;gap:9px}
+.avatar span,.avatar svg:first-child,.initials,.forward {width:clamp(40px,3.1vw,54px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+.avatar span,.avatar svg:first-child {font-weight:650;font-size:clamp(16px,1.4vw,24px);color:white;background:#62896b;height:auto}
+.avatar svg:first-child {padding:9px}
+.avatar svg:last-child {stroke-width:3}
+#profile-options {position:fixed;inset:clamp(60px,4.5vw,78px) 2.6% auto auto;margin:0;width:235px;border:1px solid var(--line);border-radius:15px;padding:10px;color:var(--ink);box-shadow:0 14px 44px #012b1721}
+#profile-options :is(a,button,strong) {display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:10px;width:100%;border:0;text-decoration:none;overflow-wrap:anywhere}
 #profile-options a:hover {background:var(--soft)}
-.welcome-title {text-align:center;padding:clamp(42px,7vh,100px) 16px 0}
-.welcome-title h1 {font-size:clamp(50px,7.7vw,135px);letter-spacing:-.081em;line-height:1;margin:0 0 20px}
-.welcome-title p {font-size:clamp(17px,1.48vw,24px);color:var(--muted);line-height:1.3;margin:auto;letter-spacing:-.035em}
-.showcase {--width:min(43vw,65vh,720px);height:calc(var(--width)*.64);position:relative;margin:clamp(62px,9vh,140px) auto 0}
-.cover {isolation:isolate;position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;text-align:left;border:0;border-radius:24px;overflow:hidden;letter-spacing:-.035em;overflow-wrap:anywhere}
-.cover::before,.cover::after {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
-.design0,.design0:hover {color:white;background:#333 url('/peak.webp') center 43%/cover}
-.design0::before {background:linear-gradient(#0006,transparent 40%,#080809e6)}
-.design1,.design1:hover {background:linear-gradient(120deg,#cdc9ff,#aba2f6 65%,#e4dffd)}
-.design2,.design2:hover {background:linear-gradient(115deg,#efff60,#d6f111)}
-.design1::before,.design2::before {inset:-80%;background:repeating-radial-gradient(ellipse 26% 60% at 50% 50%,transparent 0 6px,#15182899 6.4px 7px);transform:rotate(45deg) translate(8%,5%);mask-image:linear-gradient(90deg,transparent 20%,black 52%,transparent 85%)}
-.design2::before {transform:rotate(-36deg) translate(-8%,-6%);opacity:.7}
-.design1::after,.design2::after {background:linear-gradient(30deg,#cdc9ff 9%,transparent 55%)}
-.design2::after {background:linear-gradient(30deg,#e7fa31 10%,transparent 65%)}
-.cover-top {justify-content:space-between;gap:14px;font-size:1.4rem;line-height:1.15}
-.cover-top svg {flex:none}
-.cover-top span {font-size:15px;border:1px solid currentColor;border-radius:25px;padding:8px 14px;letter-spacing:-.02em}
-.cover-bottom {display:grid;gap:.15em}
-.cover-bottom strong {font-weight:500;font-size:2.25em;letter-spacing:-.065em;line-height:1.05}
-.cover small {color:inherit;letter-spacing:-.005em;font-size:14px}
-.showcase .cover {position:absolute;top:0;left:50%;width:var(--width);height:100%;padding:calc(var(--width)*.061);font-size:calc(var(--width)*.043);border-radius:calc(var(--width)*.056);box-shadow:0 22px 35px -22px #10122255;transition:transform .65s cubic-bezier(.22,.7,.23,1)}
-.position0 {transform:translateX(-50%);z-index:1}
-.position1 {transform:translate(56%,10%) rotate(9deg)}
-.position2 {transform:translate(-156%,10%) rotate(-9deg)}
-.showcase .cover:hover {translate:0 -6px}
-.slide-nav {justify-content:center;gap:24px;margin:clamp(50px,8vh,100px) 0 65px;color:var(--muted);font-size:15px}
-.welcome footer {border-top:1px solid var(--line)}
-.apphead {padding-block:16px}
-.work h1 {font-size:clamp(40px,5vw,75px);letter-spacing:-.07em}
-.work h2 {font-size:1.75rem}
-.panel,.authcard,.tile {border-radius:20px}
-.balancecard {background:#18191b;border-radius:24px}
-.balancecard .engraving {color:var(--accent)}
-.directory-title {justify-content:space-between;gap:15px;margin:24px 0;flex-wrap:wrap}
-.directory-title h2 {margin:0}
-.book-gallery {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;margin-bottom:30px}
-.book-gallery .cover {min-height:250px;padding:26px;font-size:18px;gap:50px}
-.book-gallery .cover:hover {transform:translateY(-4px)}
-.book-gallery .cover-bottom {gap:7px}
-.book-gallery .cover-top {font-size:26px}
-.book-gallery .cover::after {opacity:1}
-.book-gallery .design0::before {background:linear-gradient(#0009,transparent 32%,#050508ec)}
-.work,.work .row>* {overflow-wrap:anywhere;min-width:0}
-@media(max-width:850px){
- .welcome-head {flex-wrap:wrap;padding-block:20px;gap:12px}
- .welcome-head nav {order:3;width:100%;justify-content:center;gap:5vw;font-size:15px}
- .brand {font-size:19px;gap:7px}
- .mark {width:30px;height:30px}
- .user-tools .button {min-height:42px;padding:8px 15px}
- .avatar {width:42px;height:42px;min-height:42px}
- .showcase {--width:70vw}
- .welcome-title p {max-width:410px}
- .showcase .cover-top svg {width:27px;height:27px}
- .showcase .cover-top span {font-size:12px;padding:5px 10px}
- .showcase .cover small {font-size:12px}
- .tabbar button[aria-current=page] {background:var(--accent);border-radius:14px;text-decoration:none}
+.appframe {display:block;max-width:none;padding:0}
+.desk {width:92.2%;max-width:1600px;margin:auto;padding:clamp(22px,1.7vw,32px) 0 4rem;overflow-wrap:anywhere}
+.dashboard {width:93%;padding-top:clamp(30px,3.8vw,66px)}
+.dashboard h1 {font-size:clamp(36px,3.9vw,68px);margin:0 0 .62em 2%}
+.crumbs,.crumbs span,.book-title,.work h1,.section-bar,.loan-tools,.broker-actions,.account-name {display:flex;align-items:center;gap:var(--space)}
+.crumbs {flex-wrap:wrap;gap:.4em .78em;font-size:clamp(15px,1.25vw,22px);margin:0 1% 1em}
+.crumbs span {gap:.78em;min-width:0}
+.crumbs a {text-decoration:none;color:inherit}
+.crumbs a:hover {text-decoration:underline}
+.book-title,.work h1 {font-size:clamp(32px,3.02vw,52px);gap:.4em;margin:0 1% .56em}
+.book-title h1 {margin:0;min-width:0}
+.icon-edit {min-width:44px;flex:none}
+.book-title .icon-edit svg {width:.77em;height:.77em}
+.summary-band,.work .summary-band {
+ position:relative;isolation:isolate;overflow:hidden;border-radius:clamp(18px,2vw,34px);
+ display:grid;grid-template-columns:36% 64%;padding:2.7% 16% 4.5% 3.75%;
+ align-items:center;min-height:clamp(155px,13.52vw,235px);margin:0 0 clamp(24px,2.55vw,46px);
+ background:linear-gradient(150deg,#086333,#004524 58%);color:white;
 }
-@media(max-width:550px){
- .welcome-title h1 {font-size:13vw;max-width:9em;margin-inline:auto}
- .welcome-title p {max-width:315px}
- .showcase {--width:77vw}
- .welcome-head nav {gap:0;justify-content:space-between;font-size:14px}
- .welcome-head {padding-inline:4vw}
- .welcome-head .user-tools {gap:6px}
- .welcome .brand {font-size:18px}
- .slide-nav {margin:45px 0}
- .grid3{grid-template-columns:1fr}
- .work .row {flex-wrap:wrap}
- .workhead select {max-width:160px}
+.dashboard .summary-band {padding-left:4.6%;grid-template-columns:38% 62%;min-height:clamp(172px,15vw,260px);margin-bottom:clamp(25px,3.05vw,54px)}
+.summary-band:before {content:"";position:absolute;z-index:-1;inset:0;background:url(/ledger-hare.webp) right bottom / auto 100% no-repeat;mask-image:linear-gradient(90deg,transparent 65%,#000 82%)}
+.summary-band svg {position:absolute;bottom:0;left:0;width:86%;height:44%;fill:none;stroke:#b7edbd;stroke-width:.8;opacity:.48;z-index:-1;mask-image:linear-gradient(90deg,#000 79%,transparent)}
+.work .metrics-3 {grid-template-columns:31% 34% 35%}
+.summary-band>div {display:grid;align-content:center;gap:.5em;min-width:0;padding-right:5%;container-type:inline-size}
+.summary-band>div+div {border-left:1.5px solid #e8fff1;padding-left:min(4.5vw,78px)}
+.metrics-3>div+div {padding-left:min(3.2vw,56px)}
+.summary-band span {font-size:clamp(16px,1.8vw,32px);font-weight:550;line-height:1.16}
+.summary-band strong {font-weight:790;font-size:min(4vw,70px,calc(160cqw / var(--length)));line-height:1.12;letter-spacing:-.018em}
+.dashboard .summary-band strong {font-size:min(4.7vw,81px,calc(160cqw / var(--length)))}
+.dashboard .summary-band span {font-size:clamp(17px,1.94vw,34px)}
+.section-bar {justify-content:space-between;flex-wrap:wrap;margin:0 0 var(--space)}
+.dashboard .section-bar {margin-bottom:clamp(16px,2.1vw,36px)}
+.section-bar h2,.work .section-bar h2 {font-size:clamp(25px,2.42vw,42px);margin:0}
+.dashboard .section-bar h2 {font-size:clamp(26px,2.86vw,50px)}
+.section-bar :is(button,.button),.broker-actions button {font-size:clamp(16px,1.4vw,25px);padding:.34em 1.1em;line-height:1.45;gap:.5em}
+.dashboard .section-bar .primary {font-size:clamp(16px,1.54vw,27px);background-color:#086831}
+.section-bar button svg,.broker-actions svg {width:1.2em;height:1.2em}
+.create-book {border:none;border-radius:20px;width:min(490px,94vw);padding:clamp(18px,3vw,32px);color:var(--ink)}
+.create-book::backdrop {background:#01221262;backdrop-filter:blur(4px)}
+.create-book .section-bar {flex-wrap:nowrap}
+.create-book .section-bar h2,.work .create-book h2 {font-size:1.6rem}
+.create-book .section-bar .icon-edit {padding:0}
+.ledger-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,1.2vw,22px);margin-bottom:clamp(26px,3vw,54px)}
+.ledger-card {
+ display:flex;align-items:center;gap:4.3%;padding:3% 4.2%;width:100%;
+ min-height:clamp(112px,9.3vw,161px);background:white;border:1px solid var(--line);
+ box-shadow:0 4px 9px #002e1210,0 1px 2px #002e120a;border-radius:clamp(14px,1.25vw,22px);
+ text-decoration:none;text-align:left;color:var(--ink);line-height:1.25;letter-spacing:-.015em;
 }
-@media(prefers-reduced-motion:reduce){.showcase .cover,button,.button{transition:none}}
-.personal-access,.all-books {display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:60px auto}
-.all-books {max-width:760px;padding:0 20px}
-.all-books h2 {width:100%;text-align:center}
-.slide-nav + .personal-access {margin-top:-30px}
-.create-book {border:none;border-radius:24px;width:min(420px,92vw);padding:30px;color:var(--ink)}
-.create-book::backdrop {background:#171a204d;backdrop-filter:blur(6px)}
-.create-book .textbtn {display:block;margin:10px auto 0}
-.showcase .cover-bottom {overflow-wrap:anywhere;min-width:0}
-.showcase .cover-bottom>span {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.showcase .cover-bottom strong {font-size:min(2.25em,calc(var(--width) * .86 / var(--digits,9) * 1.7))}
-@media(max-width:850px){
- .new-book span {display:none}
- .user-tools .new-book {width:42px;padding:0}
+.ledger-card:hover {background:#fcfffc;border-color:#6da980;box-shadow:0 6px 14px #002e1217}
+.dashboard .ledger-card {min-height:clamp(140px,11.65vw,202px);padding:3.5% 4.3%;font-size:clamp(21px,2.03vw,35px)}
+.symbol {display:grid;place-items:center;flex:none;width:16.5%;aspect-ratio:1.07;border-radius:20%;background:#e2f8e5;color:#075727}
+.symbol svg {width:64%;height:64%;stroke-width:1.6}
+.color0 {background:#e5f5e6}
+.color1 {background:#f4f2e1}
+.color2 {background:#e2f3f1}
+.color3 {background:#edecf7}
+.color4 {background:#fae3df;color:#4a1a14}
+.shade-us {background:#d8f4fa}
+.shade-commodities {background:#fdf3da;color:#9b6201}
+.shade-loans {background:#f1e6ff;color:#64219a}
+.shade-cash,.broker-symbol {background:#def1ff;color:#07638d}
+.card-text {flex:1;min-width:0;display:grid;gap:.24em;font-size:clamp(21px,1.94vw,34px)}
+.card-text strong {font-size:1.46em;line-height:1.1}
+.dashboard .card-text {gap:.6em;font-size:inherit}
+.forward {flex:none;background:#e7f6e9;color:#00381a}
+.forward svg {width:68%;height:68%;stroke-width:2.2}
+.pair {display:grid;grid-template-columns:45% 55%;font-weight:700}
+.pair>span+span {border-left:1px solid var(--line);padding-left:13%}
+.ledger-card small {display:block;font-size:clamp(14px,1.25vw,22px);margin-bottom:.2em;font-weight:500;letter-spacing:0;color:#3b4843}
+.ledger-card.account-row {display:grid;grid-template-columns:1.2fr 1fr 1.1fr 1.2fr auto;gap:0;padding:1.9% 2%;min-height:0;margin-bottom:1.5vw;font-size:clamp(21px,2.5vw,44px);font-weight:730}
+.account-row>span:not(.forward) {padding-right:6%}
+.account-row>span:not(.account-name,.forward) {border-left:1px solid #aec0b6;padding-left:clamp(15px,3vw,52px)}
+.account-row small {font-size:clamp(14px,1.38vw,24px);font-weight:450;margin-bottom:.46em}
+.broker-symbol {width:clamp(68px,7.1vw,123px);aspect-ratio:1}
+h1 .broker-symbol {width:1.22em;background:none}
+.broker-symbol i {width:69%;aspect-ratio:1}
+h1 .broker-symbol i {width:100%}
+.groww i {border-radius:50%;background:linear-gradient(135deg,#3c52ff,#1d8eff);overflow:hidden}
+.groww i:before {content:"";display:block;height:100%;background:#08efc7;clip-path:polygon(0 76%,41% 46%,61% 57%,100% 27%,100% 100%,0% 100%)}
+.account-name .angel {background:#fcf6ec}
+.angel i {background:linear-gradient(60deg,#ff8000 45%,white 45% 49%,#00ae61 49%);clip-path:polygon(0 92%,50% 6%,100% 92%)}
+.broker-actions {margin-bottom:var(--space)}
+.broker-actions button {flex:1;font-size:clamp(17px,1.7vw,30px);padding:.43em}
+.broker-actions button:not(.primary),.loan-tools button:not(.primary) {background:transparent;border:2px solid #013c1e;color:#043619}
+.broker-actions button[aria-expanded=true],.loan-tools button:not(.primary):hover {box-shadow:0 0 0 3px #9ccfaa}
+.work .movements {margin-top:var(--space);border-radius:18px}
+.movements select {width:auto;min-width:8em;font-weight:550;font-size:clamp(16px,1.35vw,23px)}
+.table-scroll {overflow-x:auto}
+.movements table {width:100%;border-collapse:collapse;font-size:clamp(16px,1.54vw,27px)}
+.movements th,.movements td {text-align:left;padding:.46em 1em;white-space:nowrap}
+.movements th {background:var(--soft)}
+.movements th:first-child {border-radius:12px 0 0 12px}
+.movements th:last-child {border-radius:0 12px 12px 0}
+.movements tr+tr {border-top:1px solid var(--line)}
+.movements :is(th,td):last-child {text-align:right;font-weight:700}
+.positive {color:#067021}
+.negative {color:#ba2427}
+.borrower {padding:0;border:none;margin-bottom:1.1vw}
+.borrower .ledger-card {margin:0;grid-template-columns:1.45fr 1fr 1.1fr 1.1fr auto;font-size:clamp(20px,2.2vw,38px);padding-block:2%}
+.borrower summary::-webkit-details-marker {display:none}
+.borrower[open] .forward {transform:rotate(90deg)}
+.initials {flex:none;width:clamp(48px,5.2vw,90px);font-size:.95em}
+.status {display:inline-block;border-radius:.8em;background:#d9f4d9;color:#07511e;font-size:.7em;padding:.24em .86em;font-weight:650}
+.status.late {background:#ffe0e0;color:#900f18}
+.loan-details {margin:0 1%;padding:2%;background:white;border-radius:0 0 14px 14px}
+.workspace-footer {border-top:1px solid var(--line);margin-top:2rem;align-items:flex-end;flex-wrap:wrap}
+.workspace-footer label {width:min(100%,255px)}
+.workspace-footer nav {gap:4px}
+.workspace-footer button {background:none;border:0;font-size:.95rem;padding:.55rem}
+.workspace-footer button:hover,.workspace-footer [aria-current] {background:#d6eada}
+.work :is(.row,.formgrid)>*,.work :is(label,form,select) {min-width:0}
+.work .row {flex-wrap:wrap}
+@media(max-width:1050px){
+ .ledger-grid {grid-template-columns:1fr}
+ .ledger-card,.dashboard .ledger-card {padding:18px 3.5%;gap:4%}
+ .symbol {max-width:82px}
+ .pair {grid-template-columns:43% 57%}
+ .ledger-card.account-row {padding:18px 2%}
+ .account-name {gap:10px}
+ .account-row>span:not(.account-name,.forward) {padding-left:12px}
+ .account-row .broker-symbol {width:50px}
+ .summary-band:before {background-size:auto 85%}
 }
-@media(max-width:360px){
- .welcome-head:has(.new-book) {gap:4px}
- .welcome-head:has(.new-book) .brand {font-size:16px}
+@media(max-width:760px){
+ .apphead {padding:0 4%}
+ .dashboard h1 {margin-left:0}
+ .crumbs,.book-title,.work h1 {margin-left:0}
+ .summary-band,.work .summary-band,.dashboard .summary-band {grid-template-columns:1fr;gap:16px;padding:22px 26% 24px 6%}
+ .summary-band:before {background-size:auto min(46vw,92%);background-position:right -7vw bottom;mask-image:linear-gradient(90deg,transparent 47%,black 72%)}
+ .summary-band svg {height:24%}
+ .summary-band>div,.summary-band>div+div {border:0;padding:0;gap:4px}
+ .summary-band strong,.dashboard .summary-band strong {font-size:min(32px,8vw,calc(156cqw / var(--length)))}
+ .summary-band span,.dashboard .summary-band span {font-size:16px}
+ .section-bar,.loan-tools {gap:12px}
+ .section-bar :is(.button,button) {font-size:15px;padding:.45em .8em}
+ .ledger-card.account-row {grid-template-columns:1fr 1fr 1fr;padding:16px;row-gap:16px;position:relative;margin-bottom:14px;font-size:clamp(16px,3.6vw,22px)}
+ .account-row .account-name {grid-column:1/-1;font-size:22px;margin-right:38px}
+ .account-row .forward {position:absolute;right:16px;top:21px}
+ .account-row>span:nth-child(2) {padding-left:0;border:none}
+ .account-row small {font-size:13px}
+ .status {font-size:.8em;padding:.25em .45em}
+ .broker-actions {flex-wrap:wrap;gap:10px}
+ .broker-actions button {min-width:100%}
+ .loan-tools {flex-wrap:wrap}
+ .grid3 {grid-template-columns:1fr}
+ .work .movements {padding:12px}
+ .movements td,.movements th {padding:10px}
+}
+@media(max-width:520px){
+ .avatar {gap:3px}
+ .brand {font-size:20px}
+ .section-bar {margin-bottom:16px}
+ .dashboard .ledger-card {display:grid;grid-template-columns:48px 1fr auto;padding:16px;gap:12px;min-height:0}
+ .dashboard .card-text {display:contents}
+ .dashboard .symbol {width:100%}
+ .pair {grid-column:1/-1;grid-row:2;font-size:20px}
+ .pair>span+span {padding-left:10%}
+ .ledger-card small {font-size:13px}
+ .ledger-card {min-height:96px}
+ .card-text {font-size:18px}
+ .forward {width:34px}
+ .ledger-card.account-row {grid-template-columns:1fr 1fr;gap:12px}
+ .account-row>span:nth-child(4) {grid-column:1/-1;padding:10px 0 0;border:0;border-top:1px solid var(--line)}
+ .account-row>span:nth-child(4) small {display:inline;margin-right:10px}
+ .account-row .forward {top:24px}
+}
+.loan-start {margin-bottom:1.5rem}
+.create-book details label {margin-bottom:12px}
+.desk .account-currency {margin-bottom:0}
+.movements td small {display:block;font-size:.75em;font-weight:500;white-space:normal}
+@media(max-width:760px){
+ .summary-band:before {mask-image:linear-gradient(90deg,transparent 48%,black 72%),linear-gradient(0deg,black 0%,black 82%,transparent);mask-composite:intersect}
+ .movements table,.movements tbody {display:block}
+ .movements thead {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+ .movements tbody tr {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:5px 10px;padding:12px 4px}
+ .movements td {white-space:normal;padding:0;min-width:0}
+ .movements td:first-child {grid-area:2/1;font-size:.9em;color:var(--muted)}
+ .movements td:nth-child(2) {grid-area:1/1;font-weight:650}
+ .movements td:nth-child(3),.movements td:nth-child(4) {font-size:.9em;grid-column:1/-1}
+ .movements td:nth-child(3):before {content:"From ";color:var(--muted)}
+ .movements td:nth-child(4):before {content:"To ";color:var(--muted)}
+ .movements td:last-child {grid-area:1/2/3/3;font-size:1.13em}
 }

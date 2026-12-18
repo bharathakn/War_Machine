@@ -10,6 +10,7 @@ export interface Terms {principal:bigint; effectiveOn:string; basis:string; styl
 export interface Payment {on:string; principal:bigint; interest:bigint}
 export function schedule(t:Terms,payments?:Payment[],asOf?:string):Payment[];
 export function dueState(t:Terms,payments:Payment[],waivers:{on:string,component:string}[],asOf:string):{overdue:boolean,next:string|null};
+export function paymentStatus(t:Terms,payments:Payment[],waivers:{on:string,component:string}[],asOf:string):{arrears:bigint,overdue:boolean,next:string|null};
 export function splitAmount(input:{realised:bigint,earlier?:bigint,includeEarlier?:boolean,unrealised:bigint,carried:bigint,basis:string}):{realisedPart:bigint,carriedAfter:bigint,amount:bigint};
 export function shareByUnits(amount:bigint,gains:bigint[],units:bigint[]):bigint[];
 export function timeWeights(members:string[],flows:{member:string,on:string,amount:bigint}[],from:string,to:string):bigint[];

@@ -62,8 +62,13 @@ async function handle(req:Request,ctx:{params:Promise<{path:string[]}>}){
     await db.query("select app.connect_party_book($1,$2)",[p.party,p.book]);return {saved:true};
    }
    if(route==="books"&&method==="POST"){
-    const p=z.strictObject({name:z.string().trim().min(1).max(80),currency:z.string().regex(/^[A-Z]{3}$/),timeZone:z.string().max(80)}).parse(body);
-    return (await db.query("select app.create_partnership($1,$2,$3,$4) id",[crypto.randomUUID(),p.name,p.currency,p.timeZone])).rows[0];
+    const p=z.strictObject({name:z.string().trim().min(1).max(80),currency:z.string().regex(/^[A-Z]{3}$/),timeZone:z.string().max(80),
+     startDate:z.iso.date().optional(),bank:z.string().trim().min(1).max(80).optional(),lending:z.boolean().optional()}).parse(body);
+    const book=(await db.query("select app.create_partnership($1,$2,$3,$4) id",[crypto.randomUUID(),p.name,p.currency,p.timeZone])).rows[0];
+    if(p.startDate)await db.query("update app.books set start_date=$2 where id=$1",[book.id,p.startDate]);
+    if(p.bank)await db.query("insert into app.sections(book_id,name,type,currency) values($1,$2,'bank',$3)",[book.id,p.bank,p.currency]);
+    if(p.lending)await db.query("insert into app.sections(book_id,name,type,currency) values($1,'Loans','loans',$2)",[book.id,p.currency]);
+    return book;
    }
    if(method==="POST"&&path.length===3&&["agreements","shared-loans"].includes(path[0]))return sharedAction(db,user,path,body,emails);
    if(path.length===3&&path[0]==="books"&&path[2]==="export"&&method==="GET")return exportBook(db,z.uuid().parse(path[1]),url.searchParams.get("format")??"xlsx");

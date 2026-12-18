@@ -1,3 +1,4 @@
+import {verifyMarkets} from "./markets.mjs";
 import {verifyBookScreens} from "./screens.mjs";
 import assert from "node:assert/strict";
 import {unzipSync,strFromU8} from "fflate";
@@ -166,6 +167,7 @@ export async function verifyCurrency({A,B,C,ok,response,origin,day,database}){
  assert(metrics.some(r=>r.id===valuation.id));
  assert(!metrics.some(r=>r.id===receipt.result.entryId));
  await verifyBookScreens({origin,book:id,A,B,C});
+ await verifyMarkets({A,C,origin,id,bank,day});
  const corrected=(await ok(A.context,base+"/workspace")).valuations.find(v=>v.section_id===asset);
  assert.equal((await entry("asset.correct_value",{valuation:corrected.id,valueAction:"void",note:"Withdraw revised statement"})).status,"posted");
  assert.equal((await database.query("select * from app.integrity_problems()")).rowCount,0);

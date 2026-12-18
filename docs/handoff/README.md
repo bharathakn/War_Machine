@@ -1,6 +1,6 @@
 # War Machine · Local build handoff
 
-**12 December 2026 · For the two partners and the next developer**
+**18 December 2026 · For the two partners and the next developer**
 
 War Machine currently runs as a private local website. Each partner has a personal ledger and can belong to the same partnership book. You can enter opening balances, record activity, vote on changes, track loans and IPOs, split profit, check a statement and export the books. The local demo uses two fictional people and starts with an empty partnership ledger. Your own opening figures and sign-off are still ahead.
 
@@ -24,7 +24,7 @@ The baseline review covered 54 existing project Markdown files. These comprise t
 
 ## A tour of the current website
 
-The current-book selector changes the ledger you are viewing. On a narrow screen, **Home**, **Partnerships**, **Add entry**, **Loans** and **Me** are the five main tabs. Home also opens the less frequent book workflows. [Workspace navigation](../../src/ui/workspace.tsx)
+The Dashboard lists every partnership you can open. Follow the breadcrumbs to go back. The current-book selector and workspace navigation sit below the records. The profile menu opens personal settings. [Workspace navigation](../../src/ui/workspace.tsx)
 
 | Screen | What you can do today |
 |---|---|
@@ -89,12 +89,37 @@ Both partners still need to try these workflows against their own expectations. 
 
 The [local acceptance record](LOCAL-ACCEPTANCE.md) covers the twelve workspace tabs, role-specific controls, dashboard drill-downs and book change history.
 
-## Partnership-first home and profile menu
+## Dashboard and investment categories
 
-13 December 2026 · Open the local homepage at [localhost:3000](http://localhost:3000). Signed-out visitors see fictional partnership cards. The profile icon offers login and password recovery. A verified session opens the workspace directly.
+Open [War Machine locally](http://localhost:3000). Before sign-in, the Dashboard keeps balances and names private. Select **Log in** or open the profile menu. Use **Profile → Edit profile** for account details and visibility. **Personal ledger** includes invitations, tasks and your own investment categories.
 
-After sign-in, **Home** keeps the landing page and replaces the sample cards with your partnerships. Use **New partnership** (the plus button on mobile) to create a book. Its card appears in the center. Select any visible card to open that partnership. The arrows browse the carousel and **Partnerships** lists every book. **Holdings** and **Timeline** follow the centered partnership. With no partnerships, they use your personal ledger.
+### Start a partnership
 
-Inside the partnership, choose **Give a loan** to enter a loan for that book or **View loans** to review existing loans. The setup link helps new books establish an opening date, bank, loans section and borrower. **Home** returns to the carousel. **Personal ledger** opens your personal dashboard and invitations. Use **Profile → Edit profile** to manage personal details and visibility. The profile menu also offers sign-out.
+1. Select **Create partnership**, enter its name and choose a book currency and time zone.
+2. Expand **Set up the ledger now** to specify the opening date, name a bank or cash account and create a loans section. These fields are optional. **Setup** also provides these controls later.
+3. Open the new card. An administrator can rename the partnership with the pencil. Use **Setup → Members** to invite the other partner.
+4. Use **Add entry** to record opening balances or capital contributions before lending or transferring funds. Check the preview and complete any approvals.
 
-The design draws on [Ramp Design](https://ramp.design/) for spacing and card presentation. The [mountain photograph](https://images.unsplash.com/photo-1464822759023-fed622ff2c3b) is stored locally. Production build, static checks, desktop and mobile login previews and the two-partner browser suite passed.
+The Dashboard shows capital belonging to you and the combined book values, separately for each currency. A card's **My share** is your recorded capital. Unallocated profit still contributes to the partnership value. Each card leads to the partnership’s categories and the existing performance, checks, exports and approval workflows.
+
+### Record investments
+
+| Card | How to use it |
+|---|---|
+| Indian Stock Market and US Stock Market | Open **Add broker**, name the account, confirm its statement currency and save. Open the account to deposit, withdraw, enter a statement value or filter its history. |
+| IPOs | Open Joint deals for sides, funding, rounds, charges and settlements. Create a joint deal section in Setup first. |
+| Commodities | Add a physical account with a quantity unit and optional holder. Record movements and valuations for that holding. |
+| Loans | Add borrowers, give loans, review outstanding amounts, see upcoming dates and record principal and interest. |
+| Cash & Bank | Add accounts, check balances and follow cash movements. Use Add entry for contributions, transfers, income and expenses. |
+
+**Add category** creates a custom investment heading. Use **Holdings** to change headings and **Setup** to create other section types. Existing accounts remain available, including ungrouped assets in **Other investments**. **Money on hold** appears when there is a hold section.
+
+### Check a broker statement
+
+Indian and US broker forms initially select INR and USD respectively. Change this if the statement uses another currency. Enter the statement amount and the book-currency rate for one statement unit whenever currencies differ. The ledger preserves both figures. Each confirmed movement updates net invested and the estimated value. **Update value** records a dated statement. The account history distinguishes cash movements from valuations. Use **Full timeline** to inspect posting details and corrections.
+
+The app tracks each broker account manually as described in [the product plan](../../PLANNING.md). It has no live prices, broker credentials, automated trading or individual stock positions.
+
+### Give a loan
+
+Open **Loans → Add borrower** and follow **Give this borrower a loan** to preselect the new person. For existing borrowers use **Give a loan**. Select the funding account, loans section and terms. Review before confirming. The borrower list shows one row per loan so different agreements and schedules remain separate. Expand a row for the original amount, received interest, overdue amount and payment action. Co-funded loans show the full balance due from the borrower on the Loans page and the partnership-funded share on its category card.

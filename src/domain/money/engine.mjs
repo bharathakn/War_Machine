@@ -111,18 +111,25 @@ export function schedule(t, payments = [], asOf = t.effectiveOn) {
 }
 
 export function dueState(t, payments, waivers, asOf) {
-  if (t.status === 'closed' || t.status === 'defaulted') return { overdue: false, next: null };
+  const {overdue,next}=paymentStatus(t,payments,waivers,asOf);
+  return {overdue,next};
+}
+
+export function paymentStatus(t, payments, waivers, asOf) {
+  let arrears = 0n;
+  if (t.status === 'closed' || t.status === 'defaulted') return { overdue: false, next: null, arrears };
   let p = sum(payments.map(x => x.principal)), i = sum(payments.map(x => x.interest));
   const waived = (on, c) => waivers.some(w => w.on === on && w.component === c);
   let next = null, overdue = !!t.dueOn && t.dueOn < asOf;
   for (const row of schedule(t, payments, asOf)) {
     const pNeed = waived(row.on, 'principal_schedule') ? 0n : row.principal;
     const iNeed = waived(row.on, 'interest') ? 0n : row.interest;
+    if (row.on < asOf) arrears += max0(pNeed - p) + max0(iNeed - i);
     const ok = p >= pNeed && i >= iNeed;
     p = max0(p - pNeed); i = max0(i - iNeed);
     if (!ok) { next ??= row.on; if (row.on < asOf) overdue = true; }
   }
-  return { overdue, next };
+  return { overdue, next, arrears };
 }
 
 /** One payment shared among funders: principal by what each still has at risk, interest by the agreed share. */

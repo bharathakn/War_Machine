@@ -37,6 +37,8 @@ t('year rate is a twelfth', () => assert.equal(E.schedule({ ...base, basis: 'per
 t('lump sum part month', () => assert.equal(E.schedule({ ...base, style: 'lump_sum', dueOn: '2026-02-24', termMonths: null })[0].interest, 30000n));
 t('overdue, waiver, closed', () => {
   const x = { ...base, style: 'monthly_interest', status: 'active' };
+  assert.equal(E.paymentStatus(x, [{on:"2026-02-09",principal:0n,interest:5000n}], [], "2026-02-11").arrears,15000n);
+  assert.equal(E.paymentStatus(x, [], [{on:"2026-02-10",component:"interest"}], "2026-02-11").arrears,0n);
   assert.deepEqual(E.dueState(x, [], [], '2026-02-11'), { overdue: true, next: '2026-02-10' });
   assert.equal(E.dueState(x, [], [{ on: '2026-02-10', component: 'interest' }], '2026-02-11').overdue, false);
   assert.equal(E.dueState(x, [], [], '2026-02-10').overdue, false);

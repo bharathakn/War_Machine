@@ -1,6 +1,6 @@
 import "server-only";
 import type {Connection} from "./db";
-import {dueState} from "@/domain/money/engine.mjs";
+import {paymentStatus} from "@/domain/money/engine.mjs";
 
 export async function scheduledLoans(db:Connection,managedOnly:boolean,book?:string){
  const scope=managedOnly?"and m.user_id=app.current_user_id() and app.can_write(l.book_id) and exists(select 1 from app.books b where b.id=l.book_id and b.archived_at is null)":"";
@@ -14,7 +14,7 @@ export async function scheduledLoans(db:Connection,managedOnly:boolean,book?:str
    from app.loans l join lateral(select * from app.loan_terms where loan_id=l.id order by version desc limit 1)t on true
    join app.book_members m on m.id=l.manager_member_id join app.parties p on p.id=l.borrower_party_id
    where l.status in ('active','principal_only') ${scope} and ($1::uuid is null or l.book_id=$1) order by l.book_id,l.id`,[book??null]);
- return rows.map(l=>({...l,state:dueState({principal:BigInt(l.base_principal_minor),effectiveOn:l.effective,basis:l.interest_basis,
+ return rows.map(l=>({...l,state:paymentStatus({principal:BigInt(l.base_principal_minor),effectiveOn:l.effective,basis:l.interest_basis,
   style:l.style,method:l.emi_method,ratePpm:l.rate_ppm,fixed:BigInt(l.fixed_interest_minor??0),termMonths:l.term_months,
   dueOn:l.due,principalOnly:l.status==="principal_only"},l.payments.map((e:{on:string;principal:string;interest:string})=>({
    on:e.on,principal:BigInt(e.principal),interest:BigInt(e.interest)})),l.waivers,l.today)}));
