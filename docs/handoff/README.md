@@ -131,6 +131,7 @@ Open a book and go to **Setup → Manage records**. Expand the group that contai
 | Shared bank registration | Setup → Manage records → My registered banks | Unlink the book sections using this bank before removing its registration. This only affects War Machine. |
 | Category | Custom category page or Holdings | Use Change heading in Holdings to move its accounts first. Built-in navigation categories stay available. |
 | Borrower or contact | Loans → Manage borrowers and contacts | Renaming applies throughout this book. Linked users, pending invitations, loans and IPO partnerships can prevent deletion. |
+| Pending invitation | Setup → Manage records → Pending invitations | Revoke an unused invitation before removing its contact. To change the recipient or role, issue a new invitation. |
 | Loan | Expand the borrower row | The manager can edit terms. Only closed loans can be archived. Restore the borrower and loan section first if needed. |
 | Purpose | Partnership dashboard or Manage records | Release its reserved money first. |
 | Personal payment method | Me → Payment methods | Loans already using it keep the payment details shared at the time. |

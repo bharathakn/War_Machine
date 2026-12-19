@@ -177,7 +177,7 @@ function Transactions({data,row,revision,done}:{done:()=>void;data:BookData;row:
    const line=delta!==0n;
    const incoming=delta>0n;
    const type=({asset_deposit:"Deposit",asset_withdrawal:"Withdrawal",value_update:"Valuation"} as Record<string,string>)[r.kind]??r.label??r.kind;
-   return <tr key={r.id}><td>{day(r.happened_on)}</td><td>{type}{r.is_reversed?" · Superseded":""}<TransactionActions data={data} done={done} row={r}/></td>
+   return <tr key={r.id}><td>{day(r.happened_on)}</td><td><span>{type}{r.is_reversed?" · Superseded":""}</span><TransactionActions data={data} done={done} row={r}/></td>
     <td>{incoming?other:line?row.name:"—"}</td><td>{incoming?row.name:other}</td>
     <td className={line?incoming?"positive":"negative":""}>{line?incoming?"+":"−":""}{line?money(data.book,incoming?delta:-delta):r.amount_minor===null?"Voided":money(data.book,r.amount_minor)}
      {r.native.map((l,i)=><NativeDetails key={i} data={data} line={l}/>)}</td></tr>;

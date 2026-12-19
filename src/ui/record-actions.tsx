@@ -78,6 +78,16 @@ export function RecordManager({data,done}:Props){
    </div>)}
    <p>Restore individual IPO deals and application accounts inside their IPO partnership. Restore reversed entries in Timeline.</p>
   </details>
+  {data.pendingInvitations.length>0&&<details><summary>Pending invitations ({data.pendingInvitations.length})</summary>
+   {data.pendingInvitations.map(invite=><div key={invite.id} className="record-row">
+    <span>{invite.name}<small>{invite.kind.replaceAll("_"," ")} · {invite.status} · {new Date(invite.created_at).toLocaleString("en-GB")}</small></span>
+    <div className="record-actions"><Modal label="Delete invitation" trigger={<><Trash2/>Delete</>}>{close=>
+     <SubmitForm button="Revoke invitation" submit={()=>api("invitations/decide",{id:invite.id,action:"revoke"})} after={()=>{close();done();}}>
+      <p>Revoke the {invite.kind.replaceAll("_"," ")} invitation for {invite.name}? To change the recipient or role, create a new invitation after revoking this one.</p>
+      <button type="button" onClick={close}>Cancel</button>
+     </SubmitForm>}</Modal></div>
+   </div>)}
+  </details>}
   {groups.map(([kind,title,items])=>items.length>0&&<details key={kind}><summary>{title} ({items.length})</summary>
    {items.map(item=><div className="record-row" key={item.id}>
     <span>{kind==="deals"?<a href={"/workspace?book="+data.book.id+"&tab=deals&ipo="+item.id}>{item.name}</a>:item.name}

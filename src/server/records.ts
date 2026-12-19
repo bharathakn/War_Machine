@@ -60,7 +60,7 @@ export async function manageRecord(db:Connection,book:string,kind:string,rawId:s
  if(kind==="parties"&&archive)await block(`select 1 from app.parties where book_id=$1 and id=$2 and linked_user_id is not null
   union all select 1 from app.loans l where l.book_id=$1 and l.archived_at is null and (borrower_party_id=$2 or exists(select 1 from app.loan_funders f where f.loan_id=l.id and f.party_id=$2))
   union all select 1 from app.deal_sides s join app.deals d on d.id=s.deal_id where s.book_id=$1 and s.party_id=$2 and d.status='active'
-  union all select 1 from app.invitations where book_id=$1 and party_id=$2 and status in ('pending','claimed')`,"CONTACT_HAS_A_LOAN_IPO_INVITATION_OR_LINKED_USER");
+  union all select 1 from app.invitations where book_id=$1 and party_id=$2 and status in ('pending','claimed') and expires_at>now()`,"CONTACT_HAS_A_LOAN_IPO_INVITATION_OR_LINKED_USER");
  if(kind==="deals"&&archive){
   await block("select 1 from app.deal_rounds where book_id=$1 and deal_id=$2 and archived_at is null","DELETE_THE_IPO_DEALS_IN_THIS_PARTNERSHIP_FIRST");
   await block("select 1 from app.deal_sides s join app.parties p on p.id=s.party_id where s.book_id=$1 and s.deal_id=$2 and p.linked_user_id is not null","CANNOT_DELETE_A_LINKED_PARTNERSHIP");
@@ -68,6 +68,11 @@ export async function manageRecord(db:Connection,book:string,kind:string,rawId:s
  if(kind==="deals"&&restore)await block(`select 1 from app.deals d join app.sections s on s.id=d.section_id where d.book_id=$1 and d.id=$2 and s.archived_at is not null
   union all select 1 from app.deal_sides s join app.parties p on p.id=s.party_id where s.book_id=$1 and s.deal_id=$2 and p.archived_at is not null`,"RESTORE_IPO_SECTION_AND_CONTACTS_FIRST");
  if(kind==="loans"&&archive)await block("select 1 from app.loans where book_id=$1 and id=$2 and status<>'closed'","SETTLE_OR_CLOSE_THIS_LOAN_FIRST");
+ if(kind==="loans"&&archive){
+  await block("select 1 from app.loan_reports where book_id=$1 and loan_id=$2 and status='pending'","REVIEW_PENDING_PAYMENT_REPORTS_FIRST");
+  await block(`select 1 from app.balances($1) b join app.loan_funders f on f.id=b.funder_id
+   where f.loan_id=$2 and b.account in ('funder_at_risk','funder_payable') and b.balance<>0`,"SETTLE_CO_FUNDER_BALANCES_FIRST");
+ }
  if(kind==="loans"&&restore)await block(`select 1 from app.loans l join app.sections s on s.id=l.section_id join app.parties p on p.id=l.borrower_party_id
    where l.book_id=$1 and l.id=$2 and (s.archived_at is not null or p.archived_at is not null or exists(select 1 from app.loan_funders f join app.parties a on a.id=f.party_id where f.loan_id=l.id and a.archived_at is not null))`,"RESTORE_LOAN_SECTION_AND_CONTACTS_FIRST");
  let set=restore?"archived_at=null":"archived_at=now()";

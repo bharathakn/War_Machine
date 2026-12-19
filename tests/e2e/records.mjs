@@ -22,6 +22,8 @@ export async function verifyRecords({A,C,origin,day,ok,response}){
  await dialog.getByLabel("Name",{exact:true}).fill("SBI savings");
  await button(dialog,"Save name").click();
  await page.getByRole("heading",{name:"SBI savings",exact:true}).waitFor();
+ await button(page,"Edit transaction").waitFor();
+ if(process.env.WM_TEST_SHOTS)await page.screenshot({path:process.env.WM_TEST_SHOTS+"/bank.png"});
  await button(page,"Delete account").click();
  await dialog.getByText(/Bring the balance to zero/).waitFor();
  await page.keyboard.press("Escape");
@@ -85,4 +87,33 @@ export async function verifyRecords({A,C,origin,day,ok,response}){
  assert(current.rounds.some(r=>r.ipo_name==="New IPO name"));
  assert(current.accounts.some(a=>a.name==="New Demat"));
  assert.equal((await response(A.context,path+"/records/deals/"+deal.id,"POST",{action:"archive"})).status,409);
+ await record("money.transfer",{bank,otherBank:empty.id,amountMinor:"1500000"});
+ await post(route,{action:"archive"});
+ const remaining=await ok(A.context,path+"/holdings");
+ assert(!remaining.some(r=>r.id===bank));
+ assert.equal(String(remaining.find(r=>r.id===empty.id).amount_minor),"1500000");
+ await post(route,{action:"restore"});
+ assert((await workspace()).sections.some(s=>s.id===bank&&s.name==="SBI savings"));
+ const contact=await post("/parties",{name:"Invite test"});
+ const invite=await post("/invitations",{kind:"borrower",partyId:contact.id});
+ const contactUrl="/records/parties/"+contact.id;
+ assert.equal((await response(A.context,path+contactUrl,"POST",{action:"archive"})).status,409);
+ assert((await workspace()).pendingInvitations.some(i=>i.id===invite.id));
+ await ok(A.context,"/api/v1/invitations/decide","POST",{id:invite.id,action:"revoke"});
+ await post(contactUrl,{action:"archive"});
+ assert(!(await workspace()).pendingInvitations.some(i=>i.id===invite.id));
+ const cofunded={bank:empty.id,loansSection:loans.id,borrower:borrower.id,member:ws.book.member_id,
+  amountMinor:"10000",basis:"none",style:"free_form",agreement:"no",
+  funding:JSON.stringify([{party:contact.id,principal:"4000",share:400000,route:"through_lender"}])};
+ assert.equal((await response(A.context,path+"/commands","POST",{id:crypto.randomUUID(),type:"loan.give",payload:{...cofunded,occurredOn:day}})).status,422);
+ await post(contactUrl,{action:"restore"});
+ const second=await record("loan.give",cofunded);
+ await record("loan.record_payment",{loan:second,bank:empty.id,principalMinor:"10000",interestMinor:"0",settlement:"yes"});
+ const archiveLoan="/records/loans/"+second;
+ const blocked=await response(A.context,path+archiveLoan,"POST",{action:"archive"});
+ assert.equal(blocked.status,409);
+ assert.equal(blocked.data.error.code,"SETTLE_CO_FUNDER_BALANCES_FIRST");
+ const funder=(await workspace()).funders.find(f=>f.loan_id===second);
+ await record("loan.pay_funder",{loan:second,bank:empty.id,funder:funder.id,amountMinor:"4000"});
+ await post(archiveLoan,{action:"archive"});
 }

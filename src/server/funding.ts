@@ -35,7 +35,11 @@ export async function fundingRecipe(db:Connection,book:string,id:string,type:str
  const balance=(account:string,n:bigint,funder:string)=>add(account,n,{loan_id:loan,funder_id:funder});
  if(type==="loan.give"||type==="setup.opening_loan"){
   if(!p.funding)return;
-  const funds=contributions(id,p);receivable(BigInt(p.amountMinor));
+  const funds=contributions(id,p);
+  const cofunders=funds.slice(1).map(f=>f.party);
+  if(cofunders.length&&(await db.query("select id from app.parties where book_id=$1 and id=any($2::uuid[]) and archived_at is null",[book,cofunders])).rowCount!==cofunders.length)
+   throw new HttpError(422,"CO_FUNDER_UNAVAILABLE");
+  receivable(BigInt(p.amountMinor));
   let paid=BigInt(funds[0].principal);
   for(const f of funds.slice(1)){
    const principal=BigInt(f.principal);

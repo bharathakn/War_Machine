@@ -63,8 +63,8 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
     (select count(*)::int from app.issues where book_id=$1 and status='open') open_issues,
     (select count(*)::int from app.approvals where book_id=$1 and status='pending') pending_approvals,
     (select concat(s.name,' · ',c.as_of,' · ',c.result) from app.checks c join app.sections s on s.id=c.section_id where c.book_id=$1 order by c.checked_at desc,c.id desc limit 1) last_check,
-    (select count(*)::int from app.loans l join app.parties p on p.id=l.borrower_party_id where l.book_id=$1 and p.linked_user_id is not null) linked_loans,
-    (select count(*)::int from app.loans where book_id=$1) loan_count,
+    (select count(*)::int from app.loans l join app.parties p on p.id=l.borrower_party_id where l.book_id=$1 and l.archived_at is null and p.linked_user_id is not null) linked_loans,
+    (select count(*)::int from app.loans where book_id=$1 and archived_at is null) loan_count,
     (select coalesce(sum(balance),0) from app.balances($1) where account='loan_writeoff') written_off,
     (select coalesce(sum(paid_out),0) from app.member_capital($1)) paid_out
    from period cross join lateral app.book_totals($1,coalesce(last_split,$2::date-1,today)) before`,[book,b.start_date]))[0]:null;
@@ -90,7 +90,12 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
   const funders=await rows("select f.id,p.display_name as name,f.loan_id from app.loan_funders f join app.parties p on p.id=f.party_id where f.book_id=$1 and exists(select 1 from app.loans l where l.id=f.loan_id and l.archived_at is null) order by f.loan_id,f.position");
   const realAccounts=await rows("select id,label as name,untracked_other_money from app.real_accounts where registered_by=app.current_user_id() and currency=$1 and archived_at is null order by label",[b.currency]);
   const valuations=await rows("select v.id,v.section_id,v.value_minor,v.native_minor,s.currency native_currency,trim_scale(v.fx_rate)::text fx_rate,s.name||' · '||v.as_of::text||' · #'||v.seq as name from app.valuations v join app.sections s on s.id=v.section_id where v.book_id=$1 and s.archived_at is null and not exists(select 1 from app.valuations n where n.supersedes_id=v.id) order by v.seq desc");
-  return {book:b,deletedRecords:b.writable?await deletedRecords(db,book):[],performance,headings:await rows("select id,name from app.headings where book_id=$1 and archived_at is null order by sort_order,name,id"),splitChoices:b.kind==="partnership"?await splitChoices(db,book):[],currencies,paymentMethods:await paymentMethods(db),realAccounts,valuations,totals,sections,members,purposes,parties,loans,reports,funders,...await dealOptions(db,book)};
+  const pendingInvitations=b.writable?await rows(`select i.id,i.kind,i.status,i.created_at,
+    coalesce(p.display_name,i.invited_email,'Invitation link') as name from app.invitations i
+    left join app.parties p on p.book_id=i.book_id and p.id=i.party_id
+    where i.book_id=$1 and i.status in ('pending','claimed') and i.expires_at>now()
+    and (i.created_by=app.current_user_id() or app.is_admin($1)) order by i.created_at desc`):[];
+  return {book:b,pendingInvitations,deletedRecords:b.writable?await deletedRecords(db,book):[],performance,headings:await rows("select id,name from app.headings where book_id=$1 and archived_at is null order by sort_order,name,id"),splitChoices:b.kind==="partnership"?await splitChoices(db,book):[],currencies,paymentMethods:await paymentMethods(db),realAccounts,valuations,totals,sections,members,purposes,parties,loans,reports,funders,...await dealOptions(db,book)};
  }
  if(get && action==="imports"){
   const before=id.optional().parse(url.searchParams.get("before")??undefined);
@@ -293,6 +298,8 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
  if(action==="invitations"){
   const p=z.strictObject({kind:z.enum(["member","viewer","borrower","co_investor","deal_side"]),partyId:id.optional(),email:z.email().optional()}).parse(body);
   if(["member","viewer"].includes(p.kind)&&b.role!=="admin")throw new HttpError(403,"ADMIN_REQUIRED");
+  if(p.partyId&&!(await rows("select id from app.parties where book_id=$1 and id=$2 and archived_at is null",[book,p.partyId])).length)
+   throw new HttpError(422,"CONTACT_UNAVAILABLE");
   const token=p.email?null:randomBytes(32).toString("base64url");
   const [invite]=await rows("insert into app.invitations(book_id,kind,party_id,invited_email,token_hash) values($1,$2,$3,$4,$5) returning id",[book,p.kind,p.partyId,p.email?.toLowerCase(),token&&createHash("sha256").update(token).digest()]);
   return {...invite,link:token?"/invite#"+token:null};
