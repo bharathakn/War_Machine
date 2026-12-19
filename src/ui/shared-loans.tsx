@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "./date-input";
 import { useState } from "react";
 import {activeLoanEvents,outstandingPrincipal} from "@/domain/money/borrowed";
 import { dueState, schedule, type Terms } from "@/domain/money/engine.mjs";
@@ -247,7 +248,7 @@ function BorrowerDetails({
         >
           <label>
             Payment date
-            <input name="on" type="date" required />
+            <DateInput name="on" required/>
           </label>
           <label>
             Amount paid

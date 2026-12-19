@@ -1,4 +1,6 @@
 "use client";
+import {RecordManager,TransactionActions} from "./record-actions";
+import {DateInput} from "./date-input";
 import {useEffect,useState} from "react";
 import {api} from "./http";
 import {SubmitForm} from "./forms";
@@ -12,13 +14,13 @@ export function useRows<T>(path:string,revision:number){
  return result.path===path?result:{path:"",rows:[] as T[],error:""};
 }
 type TimelineLine=NativeDisplay & {account:string;section?:string;purpose?:string;person?:string;amount_minor:string};
-type TimelineRow={
+type TimelineRow={correctable?:boolean;editable?:boolean;
  id:string;seq:string;label:string|null;kind:string;happened_on:string;amount_minor:string|null;
  is_reversed:boolean;files:string[];item:string;lines:TimelineLine[];native:NativeDisplay[];
  recorder:string;recorded_at:string;note:string|null;reference:string|null;reason:string|null;
  valuation_section:string|null;history:string[];corrections:string[];has_more:boolean;
 };
-export function Timeline({data,revision,initialFilters=""}:{data:BookData,revision:number,initialFilters?:string}){
+export function Timeline({data,revision,done,initialFilters=""}:{done:()=>void;data:BookData,revision:number,initialFilters?:string}){
  const base="books/"+data.book.id;
  const options=useRows<{category:string;id:string;name:string}>(base+"/timeline-options",revision);
  const [query,setQuery]=useState(initialFilters),[history,setHistory]=useState<string[]>([]);
@@ -43,8 +45,8 @@ export function Timeline({data,revision,initialFilters=""}:{data:BookData,revisi
     </label>)}
     <label>Purpose<select name="purpose" value={selected.purpose??""} onChange={e=>setSelected({...selected,purpose:e.target.value})}><option value="">All</option>{data.purposes.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
     <label>Measure<select name="metric" value={selected.metric??""} onChange={e=>setSelected({...selected,metric:e.target.value})}><option value="">All</option>{Object.entries({realised:"Realised profit",unrealised:"Unrealised gain or loss",interest:"Interest received",spent:"Spending",net:"Net profit",free_cash:"Free cash",total_value:"Total book value"}).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-    <label>From date<input name="from" type="date" value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></label>
-    <label>Through date<input name="to" type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label>
+    <label>From date<DateInput name="from" defaultValue={initial.get("from")??""} resetValue="" max={to} onValue={setFrom}/></label>
+    <label>Through date<DateInput name="to" defaultValue={initial.get("to")??""} resetValue="" min={from} onValue={setTo}/></label>
     <label>Record status<select name="archived"><option value="">All</option><option value="active">Current</option><option value="archived">Reversed or superseded</option></select></label>
    </div><div className="actions"><button type="submit">Apply filters</button><button type="reset">Clear filters</button></div>
   </form>
@@ -57,6 +59,7 @@ export function Timeline({data,revision,initialFilters=""}:{data:BookData,revisi
    {r.item==="valuation"&&<p>{r.valuation_section} · {r.amount_minor===null?"Valuation voided":money(r.amount_minor)} {r.native.map((l,i)=><NativeDetails key={i} data={data} line={l}/>)}</p>}
    {(r.history.length>0||r.corrections.length>0)&&<><h3>Posting history</h3><ul>{[...r.history,...r.corrections].map((h,i)=><li key={i}>{h}</li>)}</ul></>}
    {r.files.map((f,i)=><a className="button" key={f} href={"/api/v1/files/"+f}>Attachment {i+1}</a>)}
+   <TransactionActions data={data} done={done} row={r}/>
    {data.book.writable&&r.item==="entry"&&<EntryActions data={data} entry={r}/>}
   </details>)}
   <div className="actions">{history.length>0&&<button onClick={()=>setHistory(history.slice(0,-1))}>Newer</button>}
@@ -82,7 +85,7 @@ export function SectionForm({data,done}:{data:BookData;done:()=>void}){
 }
 export function Setup({data,done}:{data:BookData,done:()=>void}){
  const base="books/"+data.book.id;
- return <section className="panel"><h2>Book setup</h2>{data.book.role==="admin"&&<SubmitForm submit={d=>api(base,d,"PATCH")} after={done} button="Save opening date"><label>Opening date<input name="startDate" type="date" defaultValue={data.book.start_date??""} required/></label></SubmitForm>}
+ return <section className="panel"><h2>Book setup</h2><RecordManager data={data} done={done}/>{data.book.role==="admin"&&<SubmitForm submit={d=>api(base,d,"PATCH")} after={done} button="Save opening date"><label>Opening date<DateInput name="startDate" defaultValue={data.book.start_date??""} required/></label></SubmitForm>}
  <SectionForm data={data} done={done}/>
  <details><summary>Link a shared bank account</summary><SubmitForm button="Register bank account" after={done} submit={d=>api(base+"/real-accounts",{label:d.label,holder:d.holder,untracked:d.untracked==="on"})}><label>Account label<input name="label" required/></label><label>Holder name<input name="holder" required/></label><label className="check"><input name="untracked" type="checkbox"/>Also holds money outside these books</label></SubmitForm>{data.realAccounts.length>0&&<SubmitForm after={done} button="Link this book’s bank section" submit={d=>api(base+"/link-account",d)}><label>Bank section<select name="section">{data.sections.filter(s=>s.type==="bank"&&s.currency===data.book.currency).map(s=><option value={s.id} key={s.id}>{s.name}</option>)}</select></label><label>My registered account<select name="account">{data.realAccounts.map(s=><option value={s.id} key={s.id}>{s.name}</option>)}</select></label></SubmitForm>}</details>
  <SubmitForm submit={d=>api(base+"/purposes",{name:d.name,targetMinor:d.target?toMinor(d.target,data.book.decimals):null})} after={done} button="Add purpose"><label>Reserve or purpose name<input name="name" required/></label><label>Optional target ({data.book.currency})<input name="target" inputMode="decimal"/></label></SubmitForm>
@@ -103,7 +106,7 @@ export function Approvals({data,revision,done}:{data:BookData,revision:number,do
 }
 export function CheckBook({data,done,revision}:{data:BookData,done:()=>void,revision:number}){
  const path="books/"+data.book.id+"/checks";const {rows,error}=useRows<{id:string,name:string,result:string,as_of:string}>(path,revision);
- return <section className="panel"><h2>Check a balance</h2>{data.book.writable&&<SubmitForm submit={d=>api(path,{sectionId:d.sectionId,asOf:d.asOf,method:d.method,actualMinor:toMinor(d.actual,data.book.decimals)})} after={done} button="Compare balances"><label>Section<select name="sectionId" required>{data.sections.filter(s=>s.type!=="deal"&&s.type!=="loans").map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label>As of<input name="asOf" type="date" required/></label><label>Check method<select name="method"><option value="exact">Exact book balance</option><option value="whole_account">Entire registered account</option><option value="covers_portion">Covers my tracked portions</option></select></label><label>Statement balance in {data.book.currency}<input name="actual" inputMode="decimal" required/></label></SubmitForm>}{error&&<p>{error}</p>}{rows.map(r=><div className="row" key={r.id}><span>{r.name} · {r.as_of}</span><strong>{r.result}</strong></div>)}</section>;
+ return <section className="panel"><h2>Check a balance</h2>{data.book.writable&&<SubmitForm submit={d=>api(path,{sectionId:d.sectionId,asOf:d.asOf,method:d.method,actualMinor:toMinor(d.actual,data.book.decimals)})} after={done} button="Compare balances"><label>Section<select name="sectionId" required>{data.sections.filter(s=>s.type!=="deal"&&s.type!=="loans").map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label>As of<DateInput name="asOf" required/></label><label>Check method<select name="method"><option value="exact">Exact book balance</option><option value="whole_account">Entire registered account</option><option value="covers_portion">Covers my tracked portions</option></select></label><label>Statement balance in {data.book.currency}<input name="actual" inputMode="decimal" required/></label></SubmitForm>}{error&&<p>{error}</p>}{rows.map(r=><div className="row" key={r.id}><span>{r.name} · {r.as_of}</span><strong>{r.result}</strong></div>)}</section>;
 }
 
 export function Portfolio({data,revision}:{data:BookData,revision:number}){

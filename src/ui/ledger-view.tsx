@@ -15,12 +15,10 @@ export function day(date:string){
 export function initials(name:string){
  return name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase();
 }
-export function Summary({items}:{items:[string,string][]}){
+export function Summary({items,privateValues=false}:{items:[string,string][];privateValues?:boolean}){
  return <section className={"summary-band metrics-"+items.length}>
-  <svg aria-hidden="true" viewBox="0 0 1200 120" preserveAspectRatio="none">
-   {Array.from({length:24},(_,i)=><path key={i} d={`M-10 ${38+i*3} C135 ${160+i},190 ${26+i*3},340 ${72+i*2} S490 ${39+i*3},650 ${85+i*2} S810 ${4+i*3},930 ${59+i*2} S1120 ${5+i*2},1220 ${30+i*3}`}/>)}
-  </svg>
-  {items.map(([label,value])=><div key={label}><span>{label}</span><strong style={{"--length":value.length} as React.CSSProperties}>{value}</strong></div>)}
+  <span className="wallet" aria-hidden="true"/>
+  {items.map(([label,value])=><div key={label}><span>{label}</span><strong style={{"--length":value.length} as React.CSSProperties}>{privateValues?<span className="masked" role="img" aria-label="Hidden">••••••</span>:value}</strong></div>)}
  </section>;
 }
 export function Crumbs({items}:{items:[string,string?][]}){
@@ -30,15 +28,15 @@ export function Crumbs({items}:{items:[string,string?][]}){
  </nav>;
 }
 export function Forward(){return <span className="forward"><ArrowRight/></span>;}
-export function Modal({label,children,trigger}:{label:string;children:(close:()=>void)=>ReactNode;trigger?:ReactNode}){
- const [version,setVersion]=useState(0);
+export function Modal({label,children,trigger,onDismiss}:{onDismiss?:()=>void;label:string;children:(close:()=>void)=>ReactNode;trigger?:ReactNode}){
+ const [open,setOpen]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null);
  function close(){dialog.current?.close();}
  return <>
-  <button className={trigger?"icon-edit":"primary"} aria-label={label} onClick={()=>dialog.current?.showModal()}>{trigger??<><Plus/>{label}</>}</button>
-  <dialog className="create-book" aria-label={label} ref={dialog} onClose={()=>setVersion(n=>n+1)}>
+  <button className={trigger?"icon-edit":"primary"} aria-label={label} type="button" onClick={()=>{setOpen(true);dialog.current?.showModal();}}>{trigger??<><Plus/>{label}</>}</button>
+  <dialog className="create-book" aria-label={label} ref={dialog} onClose={()=>{setOpen(false);onDismiss?.();}}>
    <div className="section-bar"><h2>{label}</h2><button className="icon-edit" onClick={close} aria-label="Close"><X/></button></div>
-   <div key={version}>{children(close)}</div>
+   {open&&<div>{children(close)}</div>}
   </dialog>
  </>;
 }

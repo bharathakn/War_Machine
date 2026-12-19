@@ -1,4 +1,5 @@
 "use client";
+import {RecordActions} from "./record-actions";
 import {TimelineLink} from "./timeline-link";
 import {api} from "./http";
 import {SectionForm,useRows} from "./book-panels";
@@ -25,6 +26,7 @@ function HoldingRow({row:r,data,done}:{row:Holding;data:BookData;done:()=>void})
    <div><dt>{valueLabel}{r.estimated?" (estimated)":""}</dt><dd>{money(r.amount_minor)}</dd></div>
    {r.profit!==null&&<div><dt>{r.type==="hold"?"Forfeiture result":loan?"Net loan income":deal?"Allocated deal profit":"Profit"}</dt><dd>{money(r.profit)}</dd></div>}
   </dl>
+  <RecordActions data={data} done={done} kind="sections" item={data.sections.find(s=>s.id===r.id)??{id:r.id,name:r.name,type:r.type}} balance={r.amount_minor}/>
   <TimelineLink book={data.book.id} filters={{section:r.id}}>View section postings</TimelineLink>
   {asset&&<p>Remaining cost {money(r.cost!)} · {r.valued?"Last valuation "+r.valued:"No valuation recorded"}</p>}
   {r.quantity!==null&&<p>{r.quantity} {r.quantity_unit??"units"}</p>}
@@ -49,7 +51,7 @@ export function Holdings({data,revision,done}:{data:BookData;revision:number;don
    const members=rows.filter(r=>(r.heading_id??"")===h.id);
    if(!h.id&&!members.length&&data.headings.length)return null;
    return <section className="panel" key={h.id}><h3>{h.name}</h3>
-    {h.id&&data.book.writable&&<details><summary>Rename heading</summary><SubmitForm button="Save name" after={done} submit={d=>api(path+"/headings/"+h.id,d)}><label>New heading name<input name="name" defaultValue={h.name} maxLength={60} required/></label></SubmitForm></details>}
+    {h.id&&<RecordActions data={data} done={done} kind="headings" item={h}/>}
     {members.map(r=><HoldingRow key={r.id} row={r} data={data} done={done}/>)}
     {!members.length&&!error&&<p>No sections in this group.</p>}
    </section>;

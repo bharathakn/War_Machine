@@ -39,7 +39,7 @@ async function morning(db:Connection){
   await db.query("update app.invitations set status='expired' where status in ('pending','claimed') and expires_at<=now()");
   await db.query(`select app.notify(m.user_id,a.book_id,'approval.reminder','{}','/workspace?tab=approvals','reminder:'||a.id||':'||m.id||':'||app.book_today(a.book_id),array['email','push'],2::smallint)
    from app.approvals a join app.approval_votes v on a.id=v.approval_id join app.book_members m on v.member_id=m.id
-   where a.status='pending' and v.decision='pending' and now()>=a.created_at+interval '1 day'
+   where exists(select 1 from app.books b where b.id=a.book_id and b.archived_at is null) and a.status='pending' and v.decision='pending' and now()>=a.created_at+interval '1 day'
    and (now()<a.created_at+interval '4 days' or (app.book_today(a.book_id)-(a.created_at at time zone 'UTC')::date)%3=0)`);
   await remind(db);
   await db.query("insert into app.storage_deletions(object_key) select unnest(app.finish_deletion(user_id)) from app.profiles where status='deletion_pending' and delete_after<=now() on conflict do nothing");

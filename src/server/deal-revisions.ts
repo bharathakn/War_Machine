@@ -10,7 +10,7 @@ export async function revisionRecipe(db:Connection,book:string,p:Payload){
   // The selected version must still be the tip when the partner confirms.
   const {rows:[fact]}=await db.query(`with recursive history as (
     select x.* from app.deal_proceeds x join app.deal_rounds r on r.id=x.round_id
-    where x.id=$1 and x.round_id=$2 and x.book_id=$3 and r.status in ('finalised','settled')
+    where x.id=$1 and x.round_id=$2 and x.book_id=$3 and r.archived_at is null and r.status in ('finalised','settled')
       and not exists(select 1 from app.deal_proceeds n where n.reverses_id=x.id)
     union all select x.* from app.deal_proceeds x join history h on x.id=h.reverses_id
   ) select x.*,root.occurred_on::text as original_on,

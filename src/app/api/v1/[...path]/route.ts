@@ -45,11 +45,12 @@ async function handle(req:Request,ctx:{params:Promise<{path:string[]}>}){
    if(method!=="GET" && !(await db.query("select app.hit_limit($1,60,90) ok",["actions:"+user])).rows[0].ok)throw new HttpError(429,"RATE_LIMIT");
    if(route==="home"&&method==="GET"){
     const books=(await db.query("select id,name,kind,currency,start_date::text,app.book_role(id) role from app.books where archived_at is null order by kind desc,created_at")).rows;
+    const archived=(await db.query("select id,name,currency,app.book_role(id) role from app.books where kind='partnership' and archived_at is not null order by archived_at desc")).rows;
     const invites=(await db.query("select app.my_invitations() as i")).rows.map(r=>r.i);
     const shared=(await db.query("select app.my_borrowed_loans() as loan")).rows.map(r=>r.loan);
     const funded=(await db.query("select app.my_shared_loans() as loan")).rows.map(r=>r.loan);
     const deals=(await db.query("select app.my_shared_deals() as deal")).rows.map(r=>r.deal);
-    const links=(await db.query("select * from app.my_linked_parties()")).rows;return {books,invites,shared,funded,deals,links,summary:await personalHome(db,shared)};
+    const links=(await db.query("select * from app.my_linked_parties()")).rows;return {books,archived,invites,shared,funded,deals,links,summary:await personalHome(db,shared)};
    }
    if(route==="me/payment-methods"&&method==="GET")return paymentMethods(db);
    if(route==="me/payment-methods"&&method==="POST")return savePaymentMethod(db,body);

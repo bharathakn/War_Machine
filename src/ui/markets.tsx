@@ -1,4 +1,5 @@
 "use client";
+import {RecordActions,TransactionActions} from "./record-actions";
 import {useState} from "react";
 import {ArrowRightLeft,CandlestickChart,Flag,Globe,HandCoins,Landmark,Layers,Pencil,Plus,ChartLine} from "lucide-react";
 import type {BookData,NativeDisplay} from "./types";
@@ -93,7 +94,10 @@ export function Markets({data,revision,done,category,section}:Props){
  if(row)crumbs.push([row.name]);
  return <>
   <Crumbs items={crumbs}/>
-  <h1>{row&&<BrokerIcon name={row.name}/>}{row?.name??current.name}</h1>
+  <div className="book-title"><h1>{row&&<BrokerIcon name={row.name}/>}{row?.name??current.name}</h1>
+   {row?<RecordActions data={data} done={done} kind="sections" item={data.sections.find(s=>s.id===row.id)??{id:row.id,name:row.name,type:row.type}} balance={row.amount_minor} back={accountUrl(book.id,category)}/>:
+    headings.filter(h=>h.id===category).map(h=><RecordActions key={h.id} data={data} done={done} kind="headings" item={h} back={parent}/>)}
+  </div>
   <Summary items={cash?[["Current balance",money(book,value)],["Money in",money(book,sum(active,"deposited"))],["Money out",money(book,sum(active,"withdrawn"))]]:
     [["Current value",money(book,value)],["Net invested",money(book,net)],["Gain",(gain>0n?"+":"")+money(book,gain)]]}/>
   {row?<Account data={data} row={row} revision={revision} done={done}/>:<>
@@ -146,14 +150,14 @@ function Account({data,row,revision,done}:Omit<Props,"section"|"category">&{row:
    {row.quantity!==null&&" · "+row.quantity+" "+(row.quantity_unit??"units")}{row.holder_name&&" · Held by "+row.holder_name}</p>}
   {action&&<Entry key={action} locked data={data} initial={action} preset={{asset:row.id}} done={done}/>}
   {data.book.writable&&(!data.book.start_date||!data.sections.some(s=>s.type==="bank"))&&<p><a href={"/workspace?tab=setup&book="+data.book.id}>Set up an opening date and bank account</a> to record movements.</p>}
-  <Transactions data={data} row={row} revision={revision}/>
+  <Transactions done={done} data={data} row={row} revision={revision}/>
   <div className="actions"><a className="button" href={"/workspace?tab=timeline&book="+data.book.id+"&section="+row.id}>Full timeline</a>
   {data.book.writable&&<a className="button" href={"/workspace?tab=add&book="+data.book.id}>Add entry</a>}</div>
  </>;
 }
-type Movement={id:string;seq:string;kind:string;label:string|null;amount_minor:string|null;happened_on:string;has_more:boolean;is_reversed:boolean;
+type Movement={item:string;correctable?:boolean;editable?:boolean;id:string;seq:string;kind:string;label:string|null;amount_minor:string|null;happened_on:string;has_more:boolean;is_reversed:boolean;
  lines:(NativeDisplay&{section_id?:string;section?:string;code:string;value_delta?:string;amount_minor:string})[];native:NativeDisplay[]};
-function Transactions({data,row,revision}:{data:BookData;row:Holding;revision:number}){
+function Transactions({data,row,revision,done}:{done:()=>void;data:BookData;row:Holding;revision:number}){
  const [kind,setKind]=useState(""),[pages,setPages]=useState<string[]>([]);
  const params=new URLSearchParams({section:row.id});
  if(kind)params.set("kind",kind);
@@ -173,7 +177,7 @@ function Transactions({data,row,revision}:{data:BookData;row:Holding;revision:nu
    const line=delta!==0n;
    const incoming=delta>0n;
    const type=({asset_deposit:"Deposit",asset_withdrawal:"Withdrawal",value_update:"Valuation"} as Record<string,string>)[r.kind]??r.label??r.kind;
-   return <tr key={r.id}><td>{day(r.happened_on)}</td><td>{type}{r.is_reversed?" · Superseded":""}</td>
+   return <tr key={r.id}><td>{day(r.happened_on)}</td><td>{type}{r.is_reversed?" · Superseded":""}<TransactionActions data={data} done={done} row={r}/></td>
     <td>{incoming?other:line?row.name:"—"}</td><td>{incoming?row.name:other}</td>
     <td className={line?incoming?"positive":"negative":""}>{line?incoming?"+":"−":""}{line?money(data.book,incoming?delta:-delta):r.amount_minor===null?"Voided":money(data.book,r.amount_minor)}
      {r.native.map((l,i)=><NativeDetails key={i} data={data} line={l}/>)}</td></tr>;

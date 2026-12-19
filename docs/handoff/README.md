@@ -1,6 +1,6 @@
 # War Machine · Local build handoff
 
-**18 December 2026 · For the two partners and the next developer**
+**19 December 2026 · For the two partners and the next developer**
 
 War Machine currently runs as a private local website. Each partner has a personal ledger and can belong to the same partnership book. You can enter opening balances, record activity, vote on changes, track loans and IPOs, split profit, check a statement and export the books. The local demo uses two fictional people and starts with an empty partnership ledger. Your own opening figures and sign-off are still ahead.
 
@@ -34,7 +34,7 @@ The Dashboard lists every partnership you can open. Follow the breadcrumbs to go
 | Setup | Choose the opening date and set up sections, purposes, people and accounts. Access spreadsheet review and the eligible personal-to-partnership move workflow here. Enter opening amounts through the entry forms. |
 | Add entry | Choose a transaction or start an English draft. Enter the date and amounts, inspect the preview, then confirm or request approval. |
 | Loans | Work with loans in the current book. A linked borrower or co-funder also has a limited view of their own arrangement. |
-| Joint deals | Configure deals, parties, sharing ratios, rounds and labelled application accounts. Record round activity, inspect outcomes, review shared activity and handle offered entries. |
+| IPOs | Create a partner card, open it to see its IPO deals, and expand a deal to record activity or inspect outcomes. |
 | Timeline | Filter by section, person, type, date range and record status. Expand a record to see signed postings, notes, evidence and correction history. Writers can acknowledge, dispute or propose a correction. |
 | Approvals | Inspect pending requests and the changes they cover. Vote and complete an approved posting where a separate confirmation is required. |
 | Checks | Compare a recorded balance with evidence as of a date. Inspect differences and track issues through resolution. |
@@ -63,7 +63,20 @@ Co-funding tracks whose principal is at risk, the agreed interest shares and whe
 
 The linked borrower sees their terms, schedule, history, payment destination and reports. They can submit proof, withdraw a pending report, respond to a balance and accept an agreement with an emailed code. The lender reviews a reported payment and specifies principal and interest. In the local test, accepting a ₹100 principal repayment changes a ₹1,200 loan to ₹1,100. Both sides can access the agreement receipt PDF. UPI details and QR images tell the borrower where to pay. Actual bank transfers take place outside the website. [Borrower screens](../../src/ui/shared-loans.tsx) · [Agreement and sharing implementation](../../src/server/sharing.ts)
 
+### Entering dates
+
+Type day, month and year in that order, for example `09/12/2026` for 9 December 2026. You can also enter eight digits or use the calendar icon. Forms check calendar dates and any date limits before submission. The API and saved dates still use ISO format.
+
 ### Joint IPOs
+
+1. Open the book and select **IPOs**. The dashboard lists partnerships, with the number of IPO deals and the book’s profit share on each card.
+2. Select **Create partnership** and enter a partner name. For two sides, the default is 50% each. **More options** lets you select existing contacts, add more partners, specify percentages, choose a different section or give the partnership its own name.
+3. Open a card and use **Add IPO deal** for each IPO name and date. The book needs an opening date. Enter it in **Setup** if prompted.
+4. Add application accounts for that partnership. Expand an IPO to see its history, record an application or transfer, enter allotment and sale information, record charges and finalise the deal. Settlement and corrections depend on the deal status.
+5. Choose **Delete account** next to an application account to remove it from new applications in this partnership. Existing history stays available.
+6. To remove a mistaken IPO, expand it, choose **Delete deal**, check the name, date and balance impact, then confirm. This reverses posted entries on their original dates and keeps the audit history. It does not transfer any money. Use **Deleted items** below the application accounts to restore a deal or account.
+7. Book admins can manage all eligible items. Members can manage accounts they added and deals they created if all posted events are theirs. Deletion reverses applications, allotments, sales, charges, profit shares and settlements together. Linked deals, pending approvals, approved entries and locked postings require separate review. If another deal is using the funds, resolve that activity first.
+8. Use the **IPOs** breadcrumb to return to all partner cards. Invitations and linked copies remain separate from creating a partner by name.
 
 A deal records the sides, their profit shares and who controls each application account. Each round keeps its own ratios. The site records funding transfers, applications, allotment or release, share sales, fees, finalisation and settlement. It also supports cancellation in eligible states. The round distinguishes the funder, the person who received the sale proceeds and the person entitled to profit. Until finalisation the unallocated gain stays out of the host’s realised profit. Settlement separates returned principal from profit even when they are paid in one transfer. [Deal implementation](../../src/server/deals.ts) · [Deal screens](../../src/ui/deals.tsx)
 
@@ -102,12 +115,37 @@ Open [War Machine locally](http://localhost:3000). Before sign-in, the Dashboard
 
 The Dashboard shows capital belonging to you and the combined book values, separately for each currency. A card's **My share** is your recorded capital. Unallocated profit still contributes to the partnership value. Each card leads to the partnership’s categories and the existing performance, checks, exports and approval workflows.
 
+### Delete or restore a partnership
+
+Open its Dashboard card and select **Delete partnership** beside the title. Only an administrator can do this. Type the exact partnership name and select **Confirm deletion**. Cancel leaves the book unchanged.
+
+Deletion archives the partnership for every member. It removes the active card and its totals and cancels outstanding invitations. The ledger, membership and transaction history are retained. An administrator can open **Dashboard → Deleted partnerships → Restore partnership**. Send any cancelled invitations again if needed.
+
+### Edit, delete and restore records
+
+Open a book and go to **Setup → Manage records**. Expand the group that contains the item. Choose **Edit** to rename it or **Delete** to review the effect before confirming. The **Deleted items** group lets you restore archived items. A restored account whose old category is still deleted appears under Ungrouped. Permissions depend on your role and who owns the item.
+
+| Item | Where to find the actions | What to check |
+|---|---|---|
+| Bank, broker, physical asset or other section | Open the account or find it in Holdings | Clear its balance, units and active links first. Rename keeps the same account and history. |
+| Shared bank registration | Setup → Manage records → My registered banks | Unlink the book sections using this bank before removing its registration. This only affects War Machine. |
+| Category | Custom category page or Holdings | Use Change heading in Holdings to move its accounts first. Built-in navigation categories stay available. |
+| Borrower or contact | Loans → Manage borrowers and contacts | Renaming applies throughout this book. Linked users, pending invitations, loans and IPO partnerships can prevent deletion. |
+| Loan | Expand the borrower row | The manager can edit terms. Only closed loans can be archived. Restore the borrower and loan section first if needed. |
+| Purpose | Partnership dashboard or Manage records | Release its reserved money first. |
+| Personal payment method | Me → Payment methods | Loans already using it keep the payment details shared at the time. |
+| IPO partnership | Open the IPO partnership | Delete individual deals first. Restore the partnership before restoring its deals or application accounts. |
+| IPO deal or application account | Inside the IPO partnership | Use that partnership’s Deleted items for recovery. Check the reversal preview for posted deals. |
+| Saved draft | Add entry → Saved drafts | Previewing an edit replaces an ordinary draft. Delete discards the unposted draft. Imported and linked rows use their own review flows. |
+
+For a bank with a balance, first decide whether the money belongs in another account or the transaction was entered by mistake. If you actually moved the money, record the transfer to the destination bank. If the entry was a mistake, open the account’s transaction history or Timeline. Choose **Delete** on the eligible entry, enter a reason, review the reversal and confirm. Wait for any required approval before deleting the empty account. **Edit** on eligible entries corrects the amount through the same review process. The original remains available in Timeline. Loan payments, IPO events and profit splits follow their own correction rules.
+
 ### Record investments
 
 | Card | How to use it |
 |---|---|
 | Indian Stock Market and US Stock Market | Open **Add broker**, name the account, confirm its statement currency and save. Open the account to deposit, withdraw, enter a statement value or filter its history. |
-| IPOs | Open Joint deals for sides, funding, rounds, charges and settlements. Create a joint deal section in Setup first. |
+| IPOs | Open **Create partnership**, enter a partner name and save. Select that partner’s card to add or review IPO deals. |
 | Commodities | Add a physical account with a quantity unit and optional holder. Record movements and valuations for that holding. |
 | Loans | Add borrowers, give loans, review outstanding amounts, see upcoming dates and record principal and interest. |
 | Cash & Bank | Add accounts, check balances and follow cash movements. Use Add entry for contributions, transfers, income and expenses. |

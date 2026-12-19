@@ -1,3 +1,6 @@
+import {verifyRecords} from "./records.mjs";
+import {verifyArchive} from "./partnership-archive.mjs";
+import {verifyIpoCreation} from "./ipo-create.mjs";
 import {verifyPersonalHome} from "./personal-home.mjs";
 import {verifyPayout} from "./payout.mjs";
 import {verifyCurrency} from "./currency.mjs";
@@ -350,6 +353,8 @@ try{
  const stale=await draft("deal.revise",{...revisionInput,grossMinor:"660500"});
  const transfers=await database.query("select count(*) n from app.deal_transfers where round_id=$1",[round.id]);
  await A.page.goto(origin+"/workspace?tab=deals&book="+book);
+ await A.page.locator(".ipo-cards a").filter({hasText:"Joint deal"}).click();
+ await A.page.locator(".ipo-round > summary").filter({hasText:"IPO One"}).click();
  await A.page.getByText(/IPO One · corrections/).click();
  const correctSale=A.page.locator("details").filter({has:A.page.locator("summary").filter({hasText:/^Correct .*sale/})}).last();
  await correctSale.locator("summary").first().click();
@@ -424,6 +429,7 @@ try{
    const tampered=await response(C.context,recipientBase+"/commands","POST",{id:crypto.randomUUID(),type:"deal.transfer",linkedId:event.id,payload:{...copied.preview.details,amountMinor:"1"}});
    assert.equal(tampered.status,422);
    await C.page.goto(origin+"/workspace?tab=deals&book="+targetBook);
+   await C.page.getByRole("link",{name:"Copies for my books"}).click();
    const first=C.page.locator("details").filter({has:C.page.locator("summary").filter({hasText:/IPO One · Send or receive IPO funding · draft/})}).last();
    await first.locator("summary").first().click();
    await first.getByRole("button",{name:"Confirm this copy"}).click();
@@ -467,6 +473,9 @@ try{
  assert.equal((await ok(C.context,laterBase+"/workspace")).totals.bank,"0");
  await verifyPayout({A,B,C,base,book,day,bank:bank.id,origin,ok,response,draft,confirm});
  await verifyPersonalHome({A,B,C,ok,response,day,origin});
+ await verifyIpoCreation({A,B,origin,ok,response,day});
+ await verifyArchive({A,B,C,origin,day,ok,response});
+ await verifyRecords({A,C,origin,day,ok,response});
  for(const job of ["morning","sweep"]){
   const r=await A.context.request.get(origin+"/api/jobs/"+job,{headers:{Authorization:"Bearer synthetic-scheduled-job-key"}});
   assert.equal(r.status(),200,job+" "+await r.text());

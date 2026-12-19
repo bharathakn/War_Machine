@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 export async function verifyBookScreens({origin,book,A,B,C}){
- const tabs={home:"Currency checks",partnerships:"Partnerships",add:"Add entry",loans:"Loans",me:"Me",holdings:"Holdings",deals:"Joint deals",timeline:"Timeline",approvals:"Approvals",checks:"Checks",setup:"Setup",notifications:"Notifications"};
+ const tabs={home:"Currency checks",partnerships:"Partnerships",add:"Add entry",loans:"Loans",me:"Me",holdings:"Holdings",deals:"IPOs",timeline:"Timeline",approvals:"Approvals",checks:"Checks",setup:"Setup",notifications:"Notifications"};
  for(const [person,role] of [[A,"admin"],[B,"member"],[C,"viewer"]]){
   const page=await person.context.newPage();
   try{

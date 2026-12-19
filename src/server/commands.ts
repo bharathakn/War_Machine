@@ -24,6 +24,10 @@ async function preview(db:Connection,book:string,id:string,type:string,p:Payload
  if(p.occurredOn<b.start_date || p.occurredOn>b.today)throw new HttpError(422,"DATE_OUTSIDE_BOOK");
  if(p.fromOn&&p.fromOn<b.start_date)throw new HttpError(422,"DATE_OUTSIDE_BOOK");
  if(type.startsWith("setup.opening") && p.occurredOn!==b.start_date)throw new HttpError(422,"USE_START_DATE");
+ if(p.borrower&&!(await db.query("select 1 from app.parties where book_id=$1 and id=$2 and archived_at is null",[book,p.borrower])).rowCount)
+  throw new HttpError(422,"BORROWER_UNAVAILABLE");
+ if(p.loansSection&&!(await db.query("select 1 from app.sections where book_id=$1 and id=$2 and type='loans' and archived_at is null",[book,p.loansSection])).rowCount)
+  throw new HttpError(422,"LOAN_SECTION_UNAVAILABLE");
  let selectedPayment;
  if(p.paymentMethod){
   const {rows:[member]}=await db.query("select app.my_member_id($1) id",[book]);
@@ -32,7 +36,7 @@ async function preview(db:Connection,book:string,id:string,type:string,p:Payload
  }
  let outstanding=0n;
  if(p.loan){
-  const {rows:[l]}=await db.query("select status,disbursed_on::text,manager_member_id=app.my_member_id(book_id) manager from app.loans where id=$1 and book_id=$2",[p.loan,book]);
+  const {rows:[l]}=await db.query("select status,disbursed_on::text,manager_member_id=app.my_member_id(book_id) manager from app.loans where id=$1 and book_id=$2 and archived_at is null",[p.loan,book]);
   if(!l || !["loan.record_recovery","loan.pay_funder","loan.reopen"].includes(type)&&!["active","principal_only"].includes(l.status) || p.occurredOn<l.disbursed_on)throw new HttpError(422,"LOAN_UNAVAILABLE");
   if(!["loan.record_payment","loan.record_recovery"].includes(type) && !l.manager && !(type==="loan.change_manager"&&(await db.query("select app.book_role($1) role",[book])).rows[0].role==="admin"))throw new HttpError(403,"ONLY_LENDING_PARTNER");
   if(l.status==="principal_only"&&BigInt(p.interestMinor??0)>0n)throw new HttpError(422,"PRINCIPAL_ONLY");

@@ -240,3 +240,11 @@ The [Dashboard](../../src/ui/welcome.tsx) uses the member-scoped home summary. I
 - No new database migration, market data provider or production configuration is required. The banner is a local WebP illustration. The header and app icons share the rabbit motif.
 
 [Market browser checks](../../tests/e2e/markets.mjs) exercise the dashboard, custom categories, Indian and US broker creation, reloads, withdrawals, manual FX, valuation history, viewer access and layout at 390 and 1536 pixels. Set WM_TEST_SHOTS to an existing directory for optional screenshots of disposable fixtures. The INR case deposits ₹500, withdraws ₹100 with ₹90 cost released and records ₹450 current value for a ₹50 gain. The USD case deposits $5 at ₹80 and records $6 at ₹82, yielding ₹492 current value and ₹92 gain.
+
+## IPO partnership dashboard
+
+The IPO screen uses the existing book and ledger relationships. An active row in `app.deals` supplies a partner card. Its `app.deal_rounds` rows supply the individual IPO deals. The URL keeps the current book and the selected IPO partnership ID so refreshing the detail screen stays in the same partnership. The shared view and linked copy review have separate destinations.
+
+The creation form uses the existing atomic deal operation with the partner name as the default label and an existing IPO section when available. Each deal's event forms restrict accounts and sides to that partnership and restrict applications and proceeds to the selected round. The server validates those relationships again. No new schema is required.
+
+The browser regression in [ipo-create.mjs](../../tests/e2e/ipo-create.mjs) covers an empty IPO dashboard, default and custom profit shares, opening-date setup, section reuse and isolation between two partners on phone and desktop layouts.

@@ -1,4 +1,5 @@
 "use client";
+import {DateInput} from "./date-input";
 import {useState} from "react";
 import {Review} from "./entry";
 import {useRows} from "./book-panels";
@@ -29,7 +30,7 @@ export function MoveSection({data,revision,done}:{data:BookData;revision:number;
  <option value="keep">{selected.holder_name?"Keep current holder · "+selected.holder_name:"Keep holder unspecified"}</option>
  <option value="change">Name a destination holder</option><option value="unnamed">Leave destination holder unnamed</option></select></label>
  {custody==="change"&&<label>Destination holder name<input key={selected.id} name="holder" required maxLength={80}/></label>}</>}
- <label>Move date<input type="date" name="date" required/></label>
+ <label>Move date<DateInput name="date" required/></label>
  <label>Agreed value ({data.book.currency})<input name="amount" inputMode="decimal" required/></label>
  <small>The full section moves. Previous entries stay in the original book. Release or settle any cash reserves first.</small>
  </SubmitForm>:<p>{error||"You have no eligible sections in the selected source book."}</p>}</>}

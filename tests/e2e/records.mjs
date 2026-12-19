@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+
+export async function verifyRecords({A,C,origin,day,ok,response}){
+ const {id}=await ok(A.context,"/api/v1/books","POST",{name:"Manage records",currency:"INR",timeZone:"Asia/Kolkata",startDate:day,bank:"SBI"});
+ const path="/api/v1/books/"+id;
+ const post=(suffix,body)=>ok(A.context,path+suffix,"POST",body);
+ const workspace=()=>ok(A.context,path+"/workspace");
+ const ws=await workspace(),bank=ws.sections[0].id;
+ const payload={member:ws.book.member_id,bank,amountMinor:"1500000",occurredOn:day};
+ const draft=await post("/commands",{id:crypto.randomUUID(),type:"member.contribute",payload});
+ await post("/commands/"+draft.id+"/confirm",{previewHash:draft.preview_hash});
+ const empty=await post("/sections",{name:"Second bank",type:"bank",currency:"INR"});
+ const route="/records/sections/"+bank;
+ assert.equal((await response(C.context,path+route,"POST",{action:"rename",name:"Outside"})).status,404);
+ assert.equal((await response(A.context,path+route,"POST",{action:"archive"})).status,409);
+ const page=A.page;
+ const account=section=>origin+"/workspace?book="+id+"&tab=market&category=cash&section="+section;
+ const button=(scope,name)=>scope.getByRole("button",{name,exact:true});
+ const dialog=page.getByRole("dialog");
+ await page.goto(account(bank));
+ await button(page,"Edit account").click();
+ await dialog.getByLabel("Name",{exact:true}).fill("SBI savings");
+ await button(dialog,"Save name").click();
+ await page.getByRole("heading",{name:"SBI savings",exact:true}).waitFor();
+ await button(page,"Delete account").click();
+ await dialog.getByText(/Bring the balance to zero/).waitFor();
+ await page.keyboard.press("Escape");
+ await button(page,"Delete transaction").click();
+ await dialog.locator('[name="note"]').fill("Incorrect contribution");
+ await button(dialog,"Preview entry").click();
+ await dialog.getByRole("heading",{name:"Review entry"}).waitFor();
+ await page.keyboard.press("Escape");
+ const [pending]=await ok(A.context,path+"/my-drafts");
+ const updated=await post("/my-drafts/"+pending.id+"/edit",{id:crypto.randomUUID(),version:1,type:pending.type,payload:{...pending.payload,note:"Changed note"}});
+ assert.deepEqual((await ok(A.context,path+"/my-drafts")).map(d=>d.id),[updated.id]);
+ await post("/my-drafts/"+updated.id+"/discard",{});
+ await page.goto(account(empty.id));
+ await button(page,"Delete account").click();
+ await button(dialog,"Delete account").click();
+ await page.waitForURL(url=>!url.searchParams.has("section"));
+ assert(!(await workspace()).sections.some(s=>s.id===empty.id));
+ await page.goto(origin+"/workspace?book="+id+"&tab=setup");
+ await page.locator("summary").filter({hasText:/^Manage records$/}).click();
+ await page.locator(".records summary").filter({hasText:/Deleted items/}).click();
+ await button(page,"Restore account").click();
+ await button(dialog,"Restore account").click();
+ await dialog.waitFor({state:"hidden"});
+ assert((await workspace()).sections.some(s=>s.id===empty.id));
+ for(const [kind,body] of [["parties",{name:"A name"}],["purposes",{name:"Reserve",targetMinor:null}],["headings",{name:"Category"}],["banks",{label:"Test bank",holder:"Holder",untracked:false}]]){
+  const item=await post("/"+(kind==="banks"?"real-accounts":kind),body);
+  const url="/records/"+kind+"/"+item.id;
+  await post(url,{action:"rename",name:"New "+kind});
+  await post(url,{action:"archive"});
+  assert((await workspace()).deletedRecords.some(s=>s.id===item.id&&s.name==="New "+kind));
+  await post(url,{action:"restore"});
+ }
+ const method=await ok(A.context,"/api/v1/me/payment-methods","POST",{label:"My method",upiId:"demo@bank"});
+ for(const action of ["rename","archive","restore"])await post("/records/methods/"+method.id,action==="rename"?{action,name:"Savings"}:{action});
+ const loans=await post("/sections",{name:"Loans",type:"loans"});
+ const borrower=await post("/parties",{name:"Borrower"});
+ async function record(type,fields){
+  const draft=await post("/commands",{id:crypto.randomUUID(),type,payload:{occurredOn:day,...fields}});
+  await post("/commands/"+draft.id+"/confirm",{previewHash:draft.preview_hash});
+  return draft.id;
+ }
+ const loan=await record("loan.give",{bank,loansSection:loans.id,borrower:borrower.id,member:ws.book.member_id,amountMinor:"10000",basis:"none",style:"free_form",agreement:"yes"});
+ assert.equal((await response(A.context,path+"/records/loans/"+loan,"POST",{action:"archive"})).status,409);
+ await record("loan.record_payment",{loan,bank,principalMinor:"10000",interestMinor:"0",settlement:"yes"});
+ await post("/records/loans/"+loan,{action:"archive"});
+ assert(!(await workspace()).loans.some(l=>l.id===loan));
+ await post("/records/loans/"+loan,{action:"restore"});
+ const section=await post("/sections",{name:"IPO section",type:"deal"});
+ const party=await post("/parties",{name:"Partner"});
+ const deal=await post("/deals",{name:"IPO",section:section.id,parties:[party.id]});
+ await post("/records/deals/"+deal.id,{action:"rename",name:"IPO renamed"});
+ await post("/records/parties/"+party.id,{action:"rename",name:"Partner renamed"});
+ await post("/records/deals/"+deal.id,{action:"archive"});
+ await post("/records/deals/"+deal.id,{action:"restore"});
+ const round=await post("/deal-rounds",{name:"Example IPO",on:day,deal:deal.id});
+ const side=(await workspace()).sides.find(s=>s.deal_id===deal.id&&s.is_self);
+ const acct=await post("/deal-accounts",{label:"Demat",holder:"Holder",side:side.id,deal:deal.id});
+ await post("/records/rounds/"+round.id,{action:"rename",name:"New IPO name"});
+ await post("/records/accounts/"+acct.id,{action:"rename",name:"New Demat"});
+ const current=await workspace();
+ assert(current.rounds.some(r=>r.ipo_name==="New IPO name"));
+ assert(current.accounts.some(a=>a.name==="New Demat"));
+ assert.equal((await response(A.context,path+"/records/deals/"+deal.id,"POST",{action:"archive"})).status,409);
+}

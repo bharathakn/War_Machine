@@ -1,4 +1,5 @@
 "use client";
+import {RecordActions} from "./record-actions";
 import {useState} from "react";
 import {Summary,Modal,Forward,day,initials,money} from "./ledger-view";
 import {Entry} from "./entry";
@@ -24,7 +25,10 @@ export function Lending({data,done,give}:{data:BookData;done:()=>void;give:()=>v
     }}><label>Borrower name<input required name="name" maxLength={80}/></label></SubmitForm>}</Modal>
    </div>}
   </div>
-  {borrower&&<div className="alert" role="status">{data.parties.find(p=>p.id===borrower)?.name??"Borrower"} added. <a href={"/workspace?tab=give&book="+book.id+"&borrower="+borrower}>Give this borrower a loan</a></div>}
+  {book.writable&&data.parties.length>0&&<details className="panel"><summary>Manage borrowers and contacts</summary>
+   {data.parties.map(p=><div key={p.id} className="record-row"><span>{p.name}</span><RecordActions kind="parties" item={p} data={data} done={done}/></div>)}
+  </details>}
+  {borrower&&data.parties.some(p=>p.id===borrower)&&<div className="alert" role="status">{data.parties.find(p=>p.id===borrower)?.name??"Borrower"} added. <a href={"/workspace?tab=give&book="+book.id+"&borrower="+borrower}>Give this borrower a loan</a></div>}
   {payment!==null&&book.writable&&<Entry key={payment} data={{...data,loans:active}} locked initial="loan.record_payment" preset={payment?{loan:payment}:{}} done={done}/>}
   {!loans.length&&<p className="panel">No loans recorded yet. Select Give a loan to choose a borrower and funding account.</p>}
   {book.kind==="partnership"&&BigInt(data.totals.lent_out)!==total("outstanding")&&<p>Outstanding principal includes co-funders. The partnership’s share is {money(book,data.totals.lent_out)}.</p>}
@@ -39,6 +43,12 @@ export function Lending({data,done,give}:{data:BookData;done:()=>void;give:()=>v
     </summary>
     <div className="loan-details">
      <p>Disbursed {day(l.disbursed_on)} · Original principal {money(book,l.principal_minor)} · Interest received {money(book,l.received)} · Overdue {money(book,l.arrears)}</p>
+     {book.writable&&<div className="record-row">
+      <RecordActions kind="parties" item={{id:l.borrower_party_id,name:l.name}} data={data} done={done}/>
+      {open&&l.managed&&<Modal label="Edit loan terms">{close=><Entry data={data} locked initial="loan.change_terms" preset={{loan:l.id}} done={()=>{close();done();}}/>}</Modal>}
+      {open&&l.managed&&<Modal label="Close loan">{close=><Entry data={data} locked initial="loan.close" preset={{loan:l.id}} done={()=>{close();done();}}/>}</Modal>}
+      <RecordActions kind="loans" item={l} data={data} done={done}/>
+     </div>}
      {l.agreement&&<AgreementPDF id={l.agreement}/>}
      {book.writable&&open&&<button onClick={()=>{setPayment(l.id);window.scrollTo(0,0);}}>Record payment for {l.name}</button>}
      {book.writable&&l.managed&&<details><summary>Borrower payment details</summary><p>{l.pay_to?.label??"No payment method shared."}</p>

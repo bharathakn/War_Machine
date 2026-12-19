@@ -1,4 +1,5 @@
 "use client";
+import {RecordActions} from "./record-actions";
 import {decimalAmount,displayMoney,toMinor} from "@/domain/money/format";
 import type {BookData} from "./types";
 import {TimelineLink} from "./timeline-link";
@@ -26,7 +27,7 @@ export function PartnershipDashboard({data,done}:{data:BookData;done:()=>void}){
    {!data.purposes.length&&<p>No reserve purposes have been set up.</p>}
    {data.purposes.map(p=>{
     const gap=p.target_minor===null?null:BigInt(p.target_minor)-BigInt(p.reserved);
-    return <article key={p.id}><h3>{p.name}</h3><p>Reserved <TimelineLink book={book.id} filters={{purpose:p.id}}>{money(p.reserved)}</TimelineLink> · {p.target_minor===null?"No target set":"Target "+money(p.target_minor)}</p>
+    return <article key={p.id}><h3>{p.name}</h3><RecordActions data={data} done={done} kind="purposes" item={p}/><p>Reserved <TimelineLink book={book.id} filters={{purpose:p.id}}>{money(p.reserved)}</TimelineLink> · {p.target_minor===null?"No target set":"Target "+money(p.target_minor)}</p>
      {gap!==null&&<p>{gap>0n?money(gap)+" still needed":gap===0n?"Target reached":money(-gap)+" above target"}</p>}
      {book.writable&&<details><summary>Edit target for {p.name}</summary>
       <SubmitForm key={p.target_minor} button="Save target" after={done} submit={d=>api("books/"+book.id+"/purposes/"+p.id,{targetMinor:d.target?toMinor(d.target,book.decimals):null},"PATCH")}>

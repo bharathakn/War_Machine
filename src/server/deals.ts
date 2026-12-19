@@ -11,17 +11,31 @@ const name=z.string().trim().min(1).max(80), uuid=z.uuid(),date=z.iso.date();
 export async function configureDeal(db:Connection,book:string,action:string,body:unknown){
  const query=async(q:string,args:unknown[])=>(await db.query(q,args)).rows;
  if(action==="deals"){
-  const p=z.strictObject({name,section:uuid,parties:z.array(uuid).min(1).max(19),shares:z.array(z.number().int().min(0).max(1000000)).max(20).optional()}).parse(body);
-  if(new Set(p.parties).size!==p.parties.length)throw new HttpError(422,"DUPLICATE_SIDE");
-  const weights=p.shares??allocate(1000000n,Array(p.parties.length+1).fill(1n)).map(Number);
-  if(weights.length!==p.parties.length+1||weights.reduce((a,b)=>a+b,0)!==1000000)throw new HttpError(422,"INVALID_RATIOS");
-  const [deal]=await query("insert into app.deals(book_id,section_id,name) values($1,$2,$3) returning id",[book,p.section,p.name]);
-  for(const [i,party] of [null,...p.parties].entries()){
+  const p=z.strictObject({name,section:uuid.optional(),newSection:name.optional(),parties:z.array(uuid).max(19),newParties:z.array(name).max(19).default([]),shares:z.array(z.number().int().min(0).max(1000000)).max(20).optional()}).parse(body);
+  if(!!p.section===!!p.newSection)throw new HttpError(422,"CHOOSE_ONE_DEAL_SECTION");
+  const count=p.parties.length+p.newParties.length;
+  if(!count||count>19)throw new HttpError(422,"CHOOSE_1_TO_19_OTHER_SIDES");
+  if(new Set(p.parties).size!==p.parties.length||new Set(p.newParties.map(n=>n.toLowerCase())).size!==p.newParties.length)throw new HttpError(422,"DUPLICATE_SIDE");
+  const weights=p.shares??allocate(1000000n,Array(count+1).fill(1n)).map(Number);
+  if(weights.length!==count+1||weights.reduce((a,b)=>a+b,0)!==1000000)throw new HttpError(422,"INVALID_RATIOS");
+  const existing=await query("select id from app.parties where book_id=$1 and archived_at is null and id=any($2::uuid[])",[book,p.parties]);
+  if(existing.length!==p.parties.length)throw new HttpError(422,"SIDE_UNAVAILABLE");
+  const [section]=p.section
+   ?await query("select id from app.sections where book_id=$1 and id=$2 and type='deal' and archived_at is null",[book,p.section])
+   :await query("insert into app.sections(book_id,type,name,currency) select id,'deal',$2,currency from app.books where id=$1 returning id",[book,p.newSection]);
+  if(!section)throw new HttpError(422,"DEAL_SECTION_UNAVAILABLE");
+  const parties=[...p.parties];
+  for(const label of p.newParties){
+   const [party]=await query("insert into app.parties(book_id,display_name) values($1,$2) returning id",[book,label]);
+   parties.push(party.id);
+  }
+  const [deal]=await query("insert into app.deals(book_id,section_id,name) values($1,$2,$3) returning id",[book,section.id,p.name]);
+  for(const [i,party] of [null,...parties].entries()){
    const [side]=await query("insert into app.deal_sides(book_id,deal_id,is_self,name,party_id,share_ppm,position) values($1,$2,$3,coalesce((select display_name from app.parties where id=$4 and book_id=$1),(select name from app.books where id=$1)),$4,$5,$6) returning id,name",[book,deal.id,!party,party,weights[i],i+1]);
    if(party)await query("insert into app.purposes(book_id,kind,name,held_key) values($1,'held',$2,$3)",[book,"Held for "+side.name,"deal:"+deal.id+":side:"+side.id]);
   }
   await query("insert into app.purposes(book_id,kind,name,held_key) values($1,'held','IPO result to share',$2)",[book,"deal:"+deal.id+":pending"]);
-  return deal;
+  return {...deal,section:section.id};
  }
  if(action==="deal-rounds"){
   const p=z.strictObject({name,deal:uuid,on:date}).parse(body);
@@ -30,7 +44,7 @@ export async function configureDeal(db:Connection,book:string,action:string,body
   await query("insert into app.deal_round_sides(book_id,round_id,deal_id,side_id,share_ppm) select book_id,$1,deal_id,id,share_ppm from app.deal_sides where deal_id=$2 and archived_at is null",[r.id,p.deal]);return r;
  }
  const p=z.strictObject({deal:uuid,label:name,holder:name,side:uuid,institution:name.optional(),operator:name.optional()}).parse(body);
- if(!(await query("select 1 from app.deals where id=$1 and book_id=$2 and mirror_of_side is null",[p.deal,book])).length)throw new HttpError(422,"USE_SOURCE_EVENT_OFFER");
+ if(!(await query("select 1 from app.deals where id=$1 and book_id=$2 and status='active' and mirror_of_side is null",[p.deal,book])).length)throw new HttpError(422,"USE_SOURCE_EVENT_OFFER");
  const [account]=await query("insert into app.application_accounts(book_id,label,holder_name,operator_name,institution) values($1,$2,$3,$4,$5) returning id",[book,p.label,p.holder,p.operator,p.institution]);
  return (await query("insert into app.deal_accounts(book_id,deal_id,account_id,responsible_side_id) values($1,$2,$3,$4) returning id",[book,p.deal,account.id,p.side]))[0];
 }
@@ -39,7 +53,7 @@ export type DealFact={deal:string,us:string,applying?:string,funded?:Record<stri
 export async function dealRecipe(db:Connection,book:string,id:string,type:string,p:Payload):Promise<{recipe:Recipe,fact:DealFact}>{
  if(type==="deal.revise")return revisionRecipe(db,book,p);
  const q=async(sql:string,args:unknown[])=>(await db.query(sql,args)).rows;
- const [round]=await q("select id,deal_id,status,opened_on::text,finalised_on::text from app.deal_rounds where book_id=$1 and id=$2",[book,p.round]);
+ const [round]=await q("select id,deal_id,status,opened_on::text,finalised_on::text from app.deal_rounds where book_id=$1 and id=$2 and archived_at is null and deal_id in (select id from app.deals where book_id=$1 and status='active')",[book,p.round]);
  if(!round||p.occurredOn<round.opened_on||(type==="deal.settle"?round.status!=="finalised":round.status!=="open"))throw new HttpError(422,"ROUND_UNAVAILABLE");
  const deal=round.deal_id, sides=await q(`select s.id,s.is_self,r.share_ppm,p.id as held from app.deal_round_sides r join app.deal_sides s on s.id=r.side_id left join app.purposes p on p.book_id=s.book_id and p.held_key='deal:'||s.deal_id||':side:'||s.id where r.round_id=$1 order by s.position`,[p.round]);
  const us=sides.find(s=>s.is_self)?.id;
@@ -190,20 +204,38 @@ async function refreshSettlement(db:Connection,round:string,book:string){
 }
 export async function dealOptions(db:Connection,book:string){
  const q=async(s:string)=>(await db.query(s,[book])).rows;
+ const rounds=await q(`select r.id,d.name||' · '||r.name as name,r.name ipo_name,r.opened_on::text,r.deal_id,r.status,
+    d.mirror_of_side is not null as mirror,r.archived_at is not null as deleted,
+    activity.events,activity.cash_minor,app.can_manage_ipo(r.book_id,r.id,'round') can_manage
+    from app.deal_rounds r join app.deals d on d.id=r.deal_id
+    cross join lateral (
+      select count(distinct c.id)::int events,coalesce(sum(l.amount_minor),0)::text cash_minor
+      from app.commands c left join app.entries e on e.command_id=c.id and e.book_id=c.book_id
+      left join app.entry_lines l on l.entry_id=e.id and l.account='cash'
+      where c.book_id=r.book_id and c.payload->>'round'=r.id::text and c.status='posted' and c.type like 'deal.%'
+    ) activity
+    where r.book_id=$1 and d.status='active' order by r.created_at desc`);
+ const accounts=await q(`select da.id,aa.label as name,aa.holder_name,da.deal_id,da.archived_at is not null as deleted,
+   app.can_manage_ipo(da.book_id,da.id,'account') can_manage
+   from app.deal_accounts da join app.application_accounts aa on aa.id=da.account_id
+   where da.book_id=$1 and exists(select 1 from app.deals d where d.id=da.deal_id and d.status='active') order by aa.label,da.id`);
  return {
-  deals:await q("select id,name,mirror_of_side is not null as mirror from app.deals where book_id=$1 and status='active' order by name"),
-  rounds:await q("select r.id,d.name||' · '||r.name as name,r.deal_id,r.status,d.mirror_of_side is not null as mirror from app.deal_rounds r join app.deals d on d.id=r.deal_id where r.book_id=$1 order by r.created_at desc"),
-  sides:await q("select id,name,deal_id,is_self from app.deal_sides where book_id=$1 and archived_at is null order by deal_id,position"),
+  deals:await q("select id,name,(created_by=app.current_user_id() or app.is_admin($1)) as can_manage,mirror_of_side is not null as mirror from app.deals where book_id=$1 and status='active' order by name"),
+  rounds:rounds.filter(r=>!r.deleted),deletedRounds:rounds.filter(r=>r.deleted),
+  sides:await q("select id,name,deal_id,is_self,share_ppm from app.deal_sides where book_id=$1 and archived_at is null and deal_id in (select id from app.deals where book_id=$1 and status='active') order by deal_id,position"),
   applicationAccounts:await q("select id,label as name from app.application_accounts where book_id=$1 and archived_at is null order by label,id"),
-  accounts:await q("select da.id,aa.label as name,da.deal_id from app.deal_accounts da join app.application_accounts aa on aa.id=da.account_id where da.book_id=$1 and da.archived_at is null order by aa.label"),
-  applications:await q("select a.id,r.name||' · '||aa.label as name,a.round_id from app.deal_applications a join app.deal_accounts da on da.id=a.deal_account_id join app.application_accounts aa on aa.id=da.account_id join app.deal_rounds r on r.id=a.round_id where a.book_id=$1 order by a.created_at desc"),
+  accounts:accounts.filter(a=>!a.deleted),deletedAccounts:accounts.filter(a=>a.deleted),
+  applications:await q("select a.id,r.name||' · '||aa.label as name,a.round_id,a.amount_minor,a.applied_on::text,aa.label,res.outcome,res.shares,res.cost_minor from app.deal_applications a join app.deal_accounts da on da.id=a.deal_account_id join app.application_accounts aa on aa.id=da.account_id join app.deal_rounds r on r.id=a.round_id left join app.deal_results res on res.application_id=a.id where a.book_id=$1 and r.archived_at is null order by a.created_at desc"),
+  transfers:await q(`select t.id,t.round_id,t.moved_on::text,t.amount_minor,t.kind,f.name sender,s.name recipient
+    from app.deal_transfers t join app.deal_sides f on t.from_side_id=f.id join app.deal_sides s on t.to_side_id=s.id
+    where t.book_id=$1 and not exists(select 1 from app.deal_rounds r where r.id=t.round_id and r.archived_at is not null) order by t.moved_on,t.id`),
   proceeds:await q(`select x.id,x.round_id,x.kind,x.proceeds_minor,x.charges_minor,r.name||' · '||x.kind||' · '||s.name||' · '||x.occurred_on as name
     from app.deal_proceeds x join app.deal_rounds r on r.id=x.round_id join app.deal_sides s on s.id=x.collected_by_side_id
-    where x.book_id=$1 and r.status in ('finalised','settled') and not exists(select 1 from app.deal_proceeds n where n.reverses_id=x.id) order by x.created_at,x.id`),
+    where x.book_id=$1 and r.archived_at is null and not exists(select 1 from app.deal_proceeds n where n.reverses_id=x.id) order by x.created_at,x.id`),
   revisions:await q(`select c.id,x.round_id,x.occurred_on::text as day,c.payload->>'note' reason,
     (c.preview#>>'{deal,revision,number}')::int revision,p.proceeds_minor old_gross,p.charges_minor old_fee,x.proceeds_minor gross,x.charges_minor fee
     from app.deal_proceeds x join app.commands c on c.id=x.revision_command_id join app.deal_proceeds p on p.id=x.reverses_id
-    where x.book_id=$1 order by x.created_at,x.id`),
-  outcomes:await q("select o.round_id,r.name as round,s.name,o.share_minor,o.collected_minor,o.balance_minor,o.remaining_minor,o.revision from app.current_deal_outcomes o join app.deal_rounds r on r.id=o.round_id join app.deal_sides s on s.id=o.side_id where o.book_id=$1 order by r.created_at desc,s.position")
+    where x.book_id=$1 and not exists(select 1 from app.deal_rounds r where r.id=x.round_id and r.archived_at is not null) order by x.created_at,x.id`),
+  outcomes:await q("select o.round_id,r.name as round,s.name,s.is_self,o.share_minor,o.collected_minor,o.balance_minor,o.remaining_minor,o.revision from app.current_deal_outcomes o join app.deal_rounds r on r.id=o.round_id join app.deal_sides s on s.id=o.side_id where o.book_id=$1 and r.archived_at is null order by r.created_at desc,s.position")
  };
 }

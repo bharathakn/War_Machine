@@ -1,25 +1,223 @@
 "use client";
+import {RecordActions} from "./record-actions";
+import {DateInput} from "./date-input";
 import {useState} from "react";
-import type {BookData} from "./types";
+import {UsersRound,Flag,Trash2,Undo2} from "lucide-react";
+import type {BookData,HomeData} from "./types";
 import {SubmitForm} from "./forms";
 import {Entry} from "./entry";
+import {Linked} from "./linked";
 import {api} from "./http";
 import {displayMoney,toMinor,decimalAmount} from "@/domain/money/format";
+import {Crumbs,Summary,Forward,Modal,day,money} from "./ledger-view";
 
-export function Deals({data,done}:{data:BookData,done:()=>void}){
- const [selected,setSelected]=useState<string[]>([]);
- const hostDeals=data.deals.filter(d=>!d.mirror);
- const root="books/"+data.book.id+"/";
- return <section className="panel"><h2>Joint IPO deals</h2>
- {data.rounds.map(r=><div key={r.id} className="row"><span>{r.name}{r.mirror&&<small>Matching deal · review events in Copies for my books</small>}</span><b>{r.status}</b></div>)}
- {data.rounds.filter(r=>r.status==="finalised"||r.status==="settled").map(r=><details key={r.id}><summary>{r.name} · corrections</summary>
- {data.revisions.filter(v=>v.round_id===r.id).map(v=><p key={v.id}>Revision {v.revision} · {v.day} · {v.reason}<br/>Gross {displayMoney(v.old_gross,data.book.currency,data.book.decimals)} → {displayMoney(v.gross,data.book.currency,data.book.decimals)} · charges {displayMoney(v.old_fee,data.book.currency,data.book.decimals)} → {displayMoney(v.fee,data.book.currency,data.book.decimals)}</p>)}
- {data.book.writable&&!r.mirror&&data.proceeds.filter(v=>v.round_id===r.id).map(v=><details key={v.id}><summary>Correct {v.name} · {displayMoney(v.kind==="sale"?v.proceeds_minor:v.charges_minor,data.book.currency,data.book.decimals)}</summary><Entry data={data} initial="deal.revise" preset={{round:r.id,proceeds:v.id,grossMinor:decimalAmount(v.proceeds_minor,data.book.decimals),feeMinor:decimalAmount(v.charges_minor,data.book.decimals)}} done={done}/></details>)}</details>)}
- {data.outcomes.map(o=><div className="row" key={o.round_id+o.name}><span>{o.round} · {o.name} · revision {o.revision}</span><b>Share {displayMoney(o.share_minor,data.book.currency,data.book.decimals)} · profit settlement {displayMoney(o.remaining_minor,data.book.currency,data.book.decimals)}</b></div>)}
- {data.book.writable&&<><details><summary>Create deal</summary><SubmitForm after={done} button="Create deal" submit={d=>api(root+"deals",{name:d.name,section:d.section,parties:selected,...(d.ratios?{shares:d.ratios.split(",").map(v=>Number(toMinor(v.trim(),4)))}:{})})}><label>Deal name<input name="name" required/></label><label>Deal section<select name="section" required>{data.sections.filter(s=>s.type==="deal").map(s=><option value={s.id} key={s.id}>{s.name}</option>)}</select></label><fieldset><legend>Other sides</legend>{data.parties.map(p=><label className="check" key={p.id}><input type="checkbox" checked={selected.includes(p.id)} onChange={e=>setSelected(e.target.checked?[...selected,p.id]:selected.filter(id=>id!==p.id))}/>{p.name}</label>)}</fieldset><label>Share percentages, or leave empty for equal shares<input name="ratios" placeholder="50, 50"/><small>Order: this book, then {selected.map(id=>data.parties.find(x=>x.id===id)?.name).join(", ")}.</small></label></SubmitForm></details>
- {hostDeals.length>0&&<><details><summary>Open an IPO round</summary><SubmitForm button="Open round" after={done} submit={d=>api(root+"deal-rounds",d)}><label>Deal<select name="deal">{hostDeals.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label><label>IPO name<input name="name" required/></label><label>Opening date<input name="on" type="date" required/></label></SubmitForm></details>
- <details><summary>Add application account</summary><SubmitForm button="Add account" after={done} submit={d=>api(root+"deal-accounts",{label:d.label,holder:d.holder,side:d.side,deal:data.sides.find(s=>s.id===d.side)?.deal_id})}><label>Account label<input name="label" required/></label><label>Holder name<input name="holder" required/></label><label>Responsible side<select name="side">{data.sides.filter(s=>hostDeals.some(d=>d.id===s.deal_id)).map(s=><option key={s.id} value={s.id}>{data.deals.find(d=>d.id===s.deal_id)?.name} · {s.name}</option>)}</select></label></SubmitForm></details></>}
- {data.rounds.some(r=>!r.mirror)&&<details><summary>Record a round event</summary><Entry data={data} initial="deal.apply" done={done}/></details>}</>}</section>;
+type Props={data:BookData;done:()=>void};
+type Round=BookData["rounds"][number];
+
+type Account=BookData["accounts"][number];
+function ArchiveItem({data,item,restore=false,done}:Props&{item:Round|Account;restore?:boolean}){
+ const round="ipo_name" in item;
+ const label=(restore?"Restore ":"Delete ")+(round?"deal":"account");
+ const name=round?item.ipo_name+" · "+day(item.opened_on):item.name+" · "+item.holder_name;
+ const path="books/"+data.book.id+"/"+(round?"deal-rounds":"deal-accounts")+"/"+item.id+"/"+(restore?"restore":"archive");
+ return <div className={restore?"ipo-restore":"ipo-delete"}>
+  <Modal label={label} trigger={<>{restore?<Undo2 size={17}/>:<Trash2 size={17}/>} {label}</>}>
+   {close=><SubmitForm button={label} submit={async()=>{
+    await api(path,{deal:item.deal_id,...(round?{events:item.events}:{})});
+    close();done();
+   }}>
+    <strong>{name}</strong>
+    <p>{round?(item.events?
+     (restore?"Restoring this deal reapplies all its entries, including profit shares and settlements, on their original dates.":"Deleting this deal undoes its bank entries, applications, shares, sales, fees, profit shares and settlements on their original dates. The history stays in Timeline."):
+     (restore?"This deal will return to the IPO list.":"This removes the deal from the IPO list. No entries have been posted.")):
+     (restore?"This account will be available for new applications again.":"This removes the account from new applications in this partnership. Existing applications stay in the deal history.")}</p>
+    {round&&item.events>0&&<strong>Net change to bank and cash · {money(data.book,BigInt(item.cash_minor)*(restore?1n:-1n))}</strong>}
+    {!restore&&<small>You can restore it under Deleted items in this partnership.</small>}
+    <div><button type="button" onClick={close}>Cancel</button></div>
+   </SubmitForm>}
+  </Modal>
+ </div>;
+}
+
+function NewPartnership({data,done}:Props){
+ return <Modal label="Create partnership">{close=><PartnerForm data={data} done={()=>{close();done();}}/>}</Modal>;
+}
+
+function PartnerForm({data,done}:Props){
+ const sections=data.sections.filter(s=>s.type==="deal");
+ const [section,selectSection]=useState(sections[0]?.id??"");
+ return <SubmitForm button="Create partnership" submit={async fields=>{
+   const partners=Object.keys(fields).filter(k=>k.startsWith("existing-")).map(k=>k.slice(9));
+   const names=[fields.partner,...fields.others.split("\n")].map(n=>n.trim()).filter(Boolean);
+   if(!partners.length&&!names.length)throw new Error("Enter a partner’s name or select an existing contact.");
+   if(partners.length+names.length>19)throw new Error("Choose up to 19 partners.");
+   const shares=fields.ratios.trim()?fields.ratios.split(",").map(v=>Number(toMinor(v.trim(),4))):undefined;
+   if(shares&&(shares.length!==1+partners.length+names.length||shares.some(n=>n<0)||shares.reduce((a,b)=>a+b,0)!==1000000))
+    throw new Error("Enter one percentage per side totalling 100, or leave the field blank for equal shares.");
+   const name=fields.title.trim()||names[0]||data.parties.find(p=>p.id===partners[0])?.name;
+   if(!name)throw new Error("Select a current contact or enter a partner’s name.");
+   if(data.deals.some(d=>d.name.toLowerCase()===name.toLowerCase()))throw new Error("This IPO partnership already exists. Open its card or choose a different partnership name in More options.");
+   await api("books/"+data.book.id+"/deals",{name,parties:partners,newParties:names,shares,
+    ...(fields.section?{section:fields.section}:{newSection:fields.sectionName.trim()||"IPOs"})});
+   done();
+  }}>
+   <label>Partner name<input name="partner" maxLength={80} placeholder="Enter a person or group name"/></label>
+   <small>{data.book.name} and your partner will share profits equally by default.</small>
+   <details className="ipo-options"><summary>More options</summary>
+    {data.parties.length>0&&<fieldset><legend>Use existing contacts</legend>
+     {data.parties.map(p=><label className="check" key={p.id}><input type="checkbox" name={"existing-"+p.id}/>{p.name}</label>)}
+    </fieldset>}
+    <label>Additional partners<textarea name="others" placeholder="One name per line"/></label>
+    <label>Partnership name<input name="title" maxLength={80} placeholder="Defaults to the partner name"/></label>
+    <label>Share percentages<input name="ratios" placeholder="50, 50"/>
+     <small>Enter shares for {data.book.name}, selected contacts in list order, then new names in order.</small></label>
+    {sections.length>0&&<label>IPO section<select name="section" value={section} onChange={e=>selectSection(e.target.value)}>
+     {sections.map(s=><option value={s.id} key={s.id}>{s.name}</option>)}<option value="">New section</option>
+    </select></label>}
+    {!section&&<label>Name for a new section<input name="sectionName" maxLength={80} placeholder="IPOs"/></label>}
+   </details>
+  </SubmitForm>;
+}
+
+function IpoDashboard({data,home,done,base}:Props&{home:HomeData;base:string}){
+ return <>
+  <h1>IPOs</h1>
+  <Summary items={[["IPO partnerships",String(data.deals.length)],["Blocked and allotted at cost",money(data.book,data.totals.blocked)]]}/>
+  <div className="section-bar"><h2>My IPO partnerships</h2>
+   {data.book.writable&&<NewPartnership data={data} done={done}/>}
+  </div>
+  {!data.deals.length&&<div className="panel ipo-empty"><UsersRound size={38}/>
+   <h3>No IPO partnerships yet</h3>
+   {data.book.writable&&<p>Create a partnership with a person or group to start tracking IPOs together.</p>}
+  </div>}
+  <div className="ledger-grid ipo-cards">
+   {data.deals.map((d,i)=>{
+    const count=data.rounds.filter(r=>r.deal_id===d.id).length;
+    const own=data.sides.find(s=>s.deal_id===d.id&&s.is_self);
+    return <a key={d.id} className="ledger-card" href={base+"&ipo="+d.id}>
+     <span className={"symbol color"+i%4}><UsersRound/></span>
+     <span className="card-text"><b>{d.name}</b><small>{d.mirror?"Linked copy · ":""}{count} IPO {count===1?"deal":"deals"}{own&&" · Our share "+own.share_ppm/10000+"%"}</small></span>
+     <Forward/>
+    </a>;
+   })}
+  </div>
+  {home.deals.length>0&&<><h2>Shared with me</h2><div className="ledger-grid">
+   {home.deals.map(d=><a key={d.id} className="ledger-card" href={base+"&ipo=shared-"+d.id}>
+    <span className="symbol"><UsersRound/></span><span className="card-text"><b>{d.name}</b><small>{d.currency}</small></span><Forward/>
+   </a>)}
+  </div></>}
+  {(home.links.length>0||data.deals.some(d=>d.mirror)||home.summary.attention.some(a=>a.book_id===data.book.id&&a.kind==="dealOffer"))&&
+   <a className="button" href={base+"&ipo=copies"}>Copies for my books</a>}
+ </>;
+}
+
+export function Deals({data,home,ipo,revision,done}:Props&{home:HomeData;ipo?:string;revision:number}){
+ const {book}=data;
+ const base="/workspace?book="+book.id+"&tab=deals";
+ const deal=data.deals.find(d=>d.id===ipo);
+ const shared=home.deals.find(d=>"shared-"+d.id===ipo);
+ const title=deal?.name??shared?.name??(ipo==="copies"?"Copies for my books":"Partnership unavailable");
+ const crumbs:[string,string?][]=[[book.name,"/workspace?book="+book.id+"&tab="+(book.kind==="personal"?"personal":"home")],["IPOs",ipo?base:undefined]];
+ if(ipo)crumbs.push([title]);
+ const head=<Crumbs items={crumbs}/>;
+ if(!ipo)return <>{head}<IpoDashboard data={data} home={home} done={done} base={base}/></>;
+ if(ipo==="copies")return <>{head}<h1>{title}</h1><Linked data={data} home={home} done={done} revision={revision}/></>;
+ if(shared)return <>{head}<h1>{title}</h1><SharedDeals deals={[shared]}/></>;
+ if(!deal)return <>{head}<h1>{title}</h1><a href={base}>Back to IPOs</a></>;
+ const scoped={...data,deals:[deal],rounds:data.rounds.filter(r=>r.deal_id===deal.id),
+  sides:data.sides.filter(s=>s.deal_id===deal.id),accounts:data.accounts.filter(a=>a.deal_id===deal.id)};
+ const root="books/"+book.id+"/";
+ const editable=book.writable&&!deal.mirror;
+ const deleted=[...data.deletedRounds,...data.deletedAccounts].filter(item=>item.deal_id===deal.id&&item.can_manage);
+ const profit=scoped.rounds.reduce((sum,r)=>sum+BigInt(data.outcomes.find(o=>o.round_id===r.id&&o.is_self)?.share_minor??0),0n);
+ return <>
+  {head}<div className="book-title"><h1>{title}</h1><RecordActions kind="deals" item={deal} data={data} done={done} back={base}/></div>
+  <Summary items={[["IPO deals",String(scoped.rounds.length)],["Our finalised profit or loss",money(book,profit)]]}/>
+  <div className="section-bar"><h2>IPO deals</h2>
+   {editable&&<Modal label="Add IPO deal">{close=>book.start_date?
+    <SubmitForm button="Create deal" submit={async fields=>{
+     await api(root+"deal-rounds",{...fields,deal:deal.id});close();done();
+    }}>
+     <label>IPO name<input name="name" maxLength={80} required/></label>
+     <label>Opening date<DateInput name="on" min={book.start_date} required/></label>
+    </SubmitForm>:<p>Choose an opening date in <a href={"/workspace?tab=setup&book="+book.id}>Setup</a> before creating an IPO deal.</p>}</Modal>}
+  </div>
+  {!scoped.rounds.length&&<p className="panel">No IPO deals yet with {deal.name}.</p>}
+  {scoped.rounds.map(round=><IpoRound key={round.id} data={scoped} round={round} done={done}/>)}
+  <section className="panel ipo-settings">
+   <h2>Profit sharing</h2>
+   {scoped.sides.map(s=><div key={s.id} className="row"><span>{s.is_self?book.name:s.name}</span><b>{s.share_ppm/10000}%</b></div>)}
+   <div className="section-bar"><h2>Application accounts</h2>
+    {editable&&<Modal label="Add application account">{close=>
+     <SubmitForm button="Add account" submit={async fields=>{
+      await api(root+"deal-accounts",{...fields,deal:deal.id});close();done();
+     }}>
+      <label>Account label<input name="label" maxLength={80} required/></label>
+      <label>Holder name<input name="holder" maxLength={80} required/></label>
+      <label>Responsible side<select name="side">{scoped.sides.map(s=><option key={s.id} value={s.id}>{s.is_self?book.name:s.name}</option>)}</select></label>
+     </SubmitForm>}</Modal>}
+   </div>
+   {scoped.accounts.map(a=><div key={a.id} className="row">
+    <span><b>{a.name}</b> · {a.holder_name}</span>
+    {editable&&<RecordActions kind="accounts" item={a} data={data} done={done}/>}
+    {editable&&a.can_manage&&<ArchiveItem data={data} item={a} done={done}/>}
+   </div>)}
+   {!scoped.accounts.length&&<p className="muted">No accounts added yet.</p>}
+   {editable&&deleted.length>0&&<details className="ipo-deleted">
+    <summary>Deleted items ({deleted.length})</summary>
+    {deleted.map(item=><div key={item.id} className="row">
+     <span>{"ipo_name" in item?"IPO deal · "+item.ipo_name+" · "+day(item.opened_on):"Account · "+item.name+" · "+item.holder_name}</span>
+     <ArchiveItem data={data} item={item} restore done={done}/>
+    </div>)}
+   </details>}
+   {deal.mirror&&<a href={base+"&ipo=copies"}>Review linked events</a>}
+  </section>
+ </>;
+}
+
+const openActions=[
+ ["deal.transfer","Transfer funds"],["deal.apply","Record application"],["deal.result","Record allotment"],
+ ["deal.sale","Sell shares"],["deal.charge","Record charge"],["deal.finalise","Finalise deal"],["deal.cancel","Cancel deal"]
+];
+function IpoRound({data,round,done}:Props&{round:Round}){
+ const [action,choose]=useState("");
+ const {id,status}=round;
+ const scoped={...data,rounds:[round],applications:data.applications.filter(a=>a.round_id===id),
+  proceeds:data.proceeds.filter(p=>p.round_id===id)};
+ const outcomes=data.outcomes.filter(o=>o.round_id===id);
+ const own=outcomes.find(o=>o.is_self);
+ const fmt=(v:string)=>money(data.book,v);
+ const editable=data.book.writable&&!round.mirror;
+ const actions=status==="open"?openActions:status==="finalised"?[["deal.settle","Record settlement"]]:[];
+ return <details className="ipo-round">
+  <summary className="ledger-card">
+   <span className="symbol"><Flag/></span>
+   <span className="card-text"><b>{round.ipo_name}</b><small>Opened {day(round.opened_on)}{own&&" · Our share "+fmt(own.share_minor)}</small></span>
+   <span className={"status "+status}>{status}</span><Forward/>
+  </summary>
+  <div className="loan-details">
+   {scoped.applications.map(a=><div className="row" key={a.id}><span>{a.label} · {day(a.applied_on)} · {a.outcome?.replaceAll("_"," ")??"Awaiting allotment"}</span>
+    <b>{fmt(a.amount_minor)} applied{a.shares&&" · "+a.shares+" shares at a cost of "+fmt(a.cost_minor!)}</b></div>)}
+   {data.transfers.filter(t=>t.round_id===id).map(t=><div className="row" key={t.id}><span>{day(t.moved_on)} · {t.sender} → {t.recipient}</span><b>{fmt(t.amount_minor)} · {t.kind}</b></div>)}
+   {scoped.proceeds.map(v=><div className="row" key={v.id}><span>{v.name}</span><b>{v.kind==="sale"&&fmt(v.proceeds_minor)+" · "}Charges {fmt(v.charges_minor)}</b></div>)}
+   {outcomes.map((o,i)=><div className="row" key={i}><span>{o.name} · revision {o.revision}</span><b>Share {fmt(o.share_minor)} · profit settlement {fmt(o.remaining_minor)}</b></div>)}
+   {!scoped.applications.length&&!outcomes.length&&!scoped.proceeds.length&&!data.transfers.some(t=>t.round_id===id)&&<p>No activity recorded.</p>}
+   {editable&&<div className="actions">{actions.map(([key,label])=>
+    <button key={key} aria-expanded={action===key} onClick={()=>choose(action===key?"":key)}>{label}</button>)}
+    <RecordActions kind="rounds" item={{...round,name:round.ipo_name}} data={data} done={done}/>
+    {round.can_manage&&<ArchiveItem data={data} item={round} done={done}/>}
+   </div>}
+   {editable&&actions.some(([key])=>key===action)&&(
+    action==="deal.apply"&&!scoped.accounts.length?<p>Add an application account below to record an application.</p>:
+    <Entry key={action} data={scoped} locked initial={action} preset={{round:id}} done={done}/>)}
+   {(status==="finalised"||status==="settled")&&<details><summary>{round.ipo_name} · corrections</summary>
+    {data.revisions.filter(v=>v.round_id===id).map(v=><p key={v.id}>Revision {v.revision} · {v.day} · {v.reason}<br/>Gross {fmt(v.old_gross)} → {fmt(v.gross)} · charges {fmt(v.old_fee)} → {fmt(v.fee)}</p>)}
+    {editable&&scoped.proceeds.map(v=><details key={v.id}><summary>Correct {v.name} · {fmt(v.kind==="sale"?v.proceeds_minor:v.charges_minor)}</summary>
+     <Entry data={scoped} locked initial="deal.revise" preset={{round:id,proceeds:v.id,grossMinor:decimalAmount(v.proceeds_minor,data.book.decimals),feeMinor:decimalAmount(v.charges_minor,data.book.decimals)}} done={done}/>
+    </details>)}
+   </details>}
+  </div>
+ </details>;
 }
 
 export interface SharedDeal {id:string;name:string;currency:string;sides:{id:string,name:string,mine:boolean,sharePpm:number}[];rounds:{id:string,name:string,status:string,applications:{id:string,account:string,amount:string}[],proceeds:{id:string,kind:string,amount:string,charges:string}[],outcome:{sideId:string,share:string,balance:string}[]}[];transfers:{id:string,kind:string,amount:string,on:string}[]}

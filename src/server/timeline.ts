@@ -41,7 +41,13 @@ export async function timeline(db:Connection,book:string,params:URLSearchParams)
     left join app.deal_sides side on side.id=l.side_id
     where l.entry_id=t.id and $4 in (l.member_id,l.party_id,loan.borrower_party_id,fund.party_id,side.party_id)))
   order by seq desc limit 51)
- select t.id,t.item,t.kind,k.label,t.happened_on::text,t.seq,t.amount_minor,t.is_reversed,t.recorded_at,t.recorder,
+ select t.id,t.item,t.kind,k.label,
+   e.reverses_entry_id is null and (app.is_admin($1) or e.recorded_by=app.current_user_id()) and
+   (c.type like 'member.%' or c.type like 'money.%' or c.type like 'hold.%' or
+    c.type in ('asset.deposit','asset.withdraw','entry.restore','entry.amend','setup.opening_cash','setup.opening_hold','setup.opening_payable','setup.opening_capital','setup.classify_difference'))
+    and not exists(select 1 from app.entries n where n.book_id=$1 and n.replaces_entry_id=e.id) as correctable,
+   c.type='entry.restore' or c.payload ? 'amountMinor' as editable,
+   t.happened_on::text,t.seq,t.amount_minor,t.is_reversed,t.recorded_at,t.recorder,
   (count(*) over()>50) has_more,coalesce(e.note,v.note) note,e.reference,e.reason,s.name valuation_section,
   coalesce(post.lines,'[]') lines,
   coalesce(post.native,case when v.native_minor is not null then jsonb_build_array(jsonb_build_object(
@@ -58,6 +64,7 @@ export async function timeline(db:Connection,book:string,params:URLSearchParams)
   ) links order by seq) history
  from page t left join app.entry_kinds k on k.code=t.kind
  left join app.entries e on e.id=t.id and t.item='entry'
+ left join app.commands c on c.id=e.command_id
  left join app.valuations v on v.id=t.id and t.item='valuation'
  left join app.sections s on s.id=v.section_id
  left join lateral (

@@ -1,8 +1,9 @@
 "use client";
+import {RecordActions} from "./record-actions";
 import { useState } from "react";
 import { api } from "./http";
 import { SubmitForm } from "./forms";
-import type { Option } from "./types";
+import type { BookData } from "./types";
 
 export async function personalFile(
   purpose: "payment_qr" | "payment_proof",
@@ -22,10 +23,10 @@ export async function personalFile(
   return result.id as string;
 }
 export function PaymentMethods({
-  methods,
+  data,
   done,
 }: {
-  methods: Option[];
+  data: BookData;
   done: () => void;
 }) {
   const [file, setFile] = useState<File | null>(null),
@@ -33,10 +34,10 @@ export function PaymentMethods({
   return (
     <details>
       <summary>Payment methods</summary>
-      {methods.map((m) => (
+      {data.paymentMethods.map((m) => (
         <details key={m.id}>
           <summary>{m.name}</summary>
-          <SubmitForm
+          {data.book.writable?<RecordActions kind="methods" item={m} data={data} done={done}/>:<SubmitForm
             button="Archive method"
             after={done}
             submit={() =>
@@ -46,7 +47,7 @@ export function PaymentMethods({
             <small>
               Loans already using this method retain their payment details.
             </small>
-          </SubmitForm>
+          </SubmitForm>}
         </details>
       ))}
       <SubmitForm

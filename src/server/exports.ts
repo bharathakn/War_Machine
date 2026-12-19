@@ -16,7 +16,7 @@ const queries={
  Loans:"select id,borrower_party_id,principal_minor,disbursed_on::text,status from app.loans where book_id=$1",
  LoanEvents:"select loan_id,kind,occurred_on::text,principal_minor,interest_minor from app.loan_events where book_id=$1",
  Deals:"select id,name,status from app.deals where book_id=$1",
- Rounds:"select id,deal_id,name,status,opened_on::text from app.deal_rounds where book_id=$1",
+ Rounds:"select id,deal_id,name,status,opened_on::text,archived_at::text from app.deal_rounds where book_id=$1",
  DealRevisions:"select r.name as round,x.occurred_on::text as effective_on,c.preview#>>'{deal,revision,number}' as revision,c.payload->>'note' as reason,p.proceeds_minor as old_gross_minor,x.proceeds_minor as gross_minor,p.charges_minor as old_fee_minor,x.charges_minor as fee_minor from app.deal_proceeds x join app.deal_proceeds p on p.id=x.reverses_id join app.commands c on c.id=x.revision_command_id join app.deal_rounds r on r.id=x.round_id where x.book_id=$1 order by x.created_at,x.id",
  SplitChoices:"select split_id,member_id,from_on::text,to_on::text,amount_minor,choice,choice_at,requested_minor,paid_minor from app.split_choices where book_id=$1 order by to_on,member_id",
  Splits:"select id,from_on::text,to_on::text,method,basis,amount_minor,status from app.profit_splits where book_id=$1",
