@@ -11,7 +11,7 @@ type Event={
  currency:string; opened:string; on:string; sides:Side[]; fields:Payload|null;
  account:string|null;label:string|null;applying:string|null;corrects:string|null;previous:string|null;
 };
-const selection=z.strictObject({bank:z.uuid().optional(),applicationAccount:z.uuid().optional(),accountLabel:z.string().trim().min(1).max(80).optional()});
+const selection=z.strictObject({holder:z.string().trim().min(1).max(80).optional(),bank:z.uuid().optional(),applicationAccount:z.uuid().optional(),accountLabel:z.string().trim().min(1).max(80).optional()});
 
 // The receiving book and represented side namespace every local identifier.
 // An event can be retried or replayed without duplicating a structure or posting.
@@ -21,6 +21,24 @@ function localId(scope:string,kind:string,source:string){
  bytes[8]=(bytes[8]&63)|128;
  const s=bytes.toString("hex");
  return [s.slice(0,8),s.slice(8,12),s.slice(12,16),s.slice(16,20),s.slice(20)].join("-");
+}
+
+function mapSides(deal:string,fields:Payload,payload:Payload){
+ for(const k of ["side","fromSide","toSide","fundingSide"])if(fields[k])payload[k]=localId(deal,"side",fields[k]);
+ if(fields.fundedBy){
+  const mapped=Object.entries(JSON.parse(fields.fundedBy)).map(([id,value])=>[localId(deal,"side",id),value]);
+  payload.fundedBy=JSON.stringify(Object.fromEntries(mapped));
+ }
+}
+
+// Use the same receiving-book IDs as the posting code, including split funding.
+export function localApplication(book:string,e:Event){
+ if(e.type!=="deal.apply"||!e.account||e.applying!==e.mine||!e.fields)return;
+ const deal=localId(book,"deal",e.mine);
+ const fields:Payload={};
+ mapSides(deal,e.fields,fields);
+ return {...fields,us:localId(deal,"side",e.mine),dealAccount:localId(deal,"deal-account",e.account),
+  amountMinor:e.fields.amountMinor,occurredOn:e.on};
 }
 
 async function ensureRound(db:Connection,book:string,e:Event,deal:string,round:string){
@@ -62,11 +80,7 @@ export async function prepareMirror(db:Connection,book:string,offer:string,body:
  await ensureRound(db,book,e,deal,round);
  const fields=e.fields??{};
  const payload:Payload={...fields,round,occurredOn:e.on};
- for(const k of ["side","fromSide","toSide","fundingSide"])if(fields[k])payload[k]=localId(deal,"side",fields[k]);
- if(fields.fundedBy){
-  const mapped=Object.entries(JSON.parse(fields.fundedBy)).map(([id,value])=>[localId(deal,"side",id),value]);
-  payload.fundedBy=JSON.stringify(Object.fromEntries(mapped));
- }
+ mapSides(deal,fields,payload);
  if(fields.application)payload.application=command(fields.application);
  if(e.account&&e.applying){
   const account=localId(deal,"deal-account",e.account);
@@ -81,7 +95,7 @@ export async function prepareMirror(db:Connection,book:string,offer:string,body:
     if((await db.query("select 1 from app.deal_accounts where account_id=$1 and deal_id=$2",[local,deal])).rowCount)
      throw new HttpError(409,"APPLICATION_ACCOUNT_ALREADY_MAPPED");
    }else{
-    const {rows:[created]}=await db.query("insert into app.application_accounts(book_id,label,holder_name) values($1,$2,$3) returning id",[book,choice.accountLabel??e.label!,""]);
+    const {rows:[created]}=await db.query("insert into app.application_accounts(book_id,label,holder_name) values($1,$2,$3) returning id",[book,choice.accountLabel??e.label!,choice.holder??""]);
     local=created.id;
    }
    await db.query("insert into app.deal_accounts(id,book_id,deal_id,account_id,responsible_side_id) values($1,$2,$3,$4,$5)",[account,book,deal,local,localId(deal,"side",e.applying)]);

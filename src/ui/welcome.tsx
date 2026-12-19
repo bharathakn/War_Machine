@@ -1,4 +1,5 @@
 "use client";
+import {DownloadReport} from "./download-report";
 import {ArrowRight,LockKeyhole,Bell,BookOpen} from "lucide-react";
 import {DateInput} from "./date-input";
 import {Brand} from "./brand";
@@ -79,6 +80,10 @@ export function Welcome({account}:{account?:Gallery}){
    {account&&<div className="actions"><button onClick={()=>account.open("personal")}><BookOpen size={17}/>Personal ledger</button>
     {account.home.invites.length>0&&<button onClick={()=>account.open("personal")}>Invitations ({account.home.invites.length})</button>}
     <button onClick={()=>account.open("notifications")}><Bell size={17}/>Notifications</button></div>}
+   {account&&<details className="panel"><summary>Download Excel reports</summary>
+    <p>Choose a book to download its profit and loss report, investments, IPOs, loans and ledger. You can import the workbook into Google Sheets.</p>
+    {account.home.books.map(b=><div className="row" key={b.id}><span>{b.name} · {b.currency}</span><DownloadReport book={b.id}/></div>)}
+   </details>}
    {account&&account.home.archived.length>0&&<details className="panel deleted-books">
     <summary>Deleted partnerships ({account.home.archived.length})</summary>
     {account.home.archived.map(book=><div className="row" key={book.id}>

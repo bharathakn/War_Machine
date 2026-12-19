@@ -69,6 +69,24 @@ Type day, month and year in that order, for example `09/12/2026` for 9 December 
 
 ### Joint IPOs
 
+The IPO dashboard shows the combined net result, this book’s share and the partners’ combined share. Each partnership card lists the participants and their amounts. Open a card for the deal count, net result and each side’s share. Totals use the latest finalised split for each active deal, including settled deals and losses. Open deals do not contribute profit. Paying a settlement does not count the profit again.
+
+#### Bank checks for IPO applications
+
+In **Cash & Bank**, open the bank and use **Edit** to set its account holder. In **IPOs**, select the partnership and set the same full holder name on the application account. The bank name and application label can be different. Matching ignores case and extra spaces.
+
+In **Record application**, enter the date, application account and amount. The form selects the only qualifying bank automatically. If several qualify, choose the one used. **Refresh balances** checks the ledger again. There is no live bank connection. Record any missing deposits or transfers before retrying.
+
+Only cash available to the funding side in the selected bank counts. For split funding, each side needs enough for its own part. A backdated application must also leave enough cash for later recorded days. The server checks again at confirmation. Applications handled entirely by the other side have no local bank movement. When a linked book copies an application it handles, it selects its own bank and holder.
+
+#### Excel reports
+
+Choose **Download Excel** inside a partnership for its IPO summary, results, applications, funding, allotments, sales, charges, profit shares, transfers, settlements and activity. Use the IPO dashboard for all IPO partnerships in the current book. The workbook uses the book currency. A blank final result means no result has been finalised.
+
+The main dashboard has **Download Excel reports** for each book, including profit and loss, holdings, loans, IPOs and the ledger. Category, account and loan screens offer focused reports. Open the downloaded workbook in Excel or use **File → Import → Upload** in Google Sheets. Importing to Google Sheets sends the file to your Google account. Downloading alone keeps it local.
+
+#### Managing IPO partnerships
+
 1. Open the book and select **IPOs**. The dashboard lists partnerships, with the number of IPO deals and the book’s profit share on each card.
 2. Select **Create partnership** and enter a partner name. For two sides, the default is 50% each. **More options** lets you select existing contacts, add more partners, specify percentages, choose a different section or give the partnership its own name.
 3. Open a card and use **Add IPO deal** for each IPO name and date. The book needs an opening date. Enter it in **Setup** if prompted.
@@ -81,6 +99,14 @@ Type day, month and year in that order, for example `09/12/2026` for 9 December 
 A deal records the sides, their profit shares and who controls each application account. Each round keeps its own ratios. The site records funding transfers, applications, allotment or release, share sales, fees, finalisation and settlement. It also supports cancellation in eligible states. The round distinguishes the funder, the person who received the sale proceeds and the person entitled to profit. Until finalisation the unallocated gain stays out of the host’s realised profit. Settlement separates returned principal from profit even when they are paid in one transfer. [Deal implementation](../../src/server/deals.ts) · [Deal screens](../../src/ui/deals.tsx)
 
 In the local test, the other side funds ₹6,000. A sale brings ₹6,805 gross and incurs a ₹5 fee. The ₹800 gain is shared equally. The host recognises ₹400 and owes the other side ₹6,400 including principal. Recording payment clears that balance. A linked person can inspect the portion of the deal shared with them and acknowledge or dispute events. If they opt into copies, the site offers drafts for review in their chosen book. Completed rounds now support revisions to sale proceeds, sale fees and round charges. Both partners can inspect the original and corrected figures. The first recipient preview creates the matching deal and round, with the recipient’s side marked as their own. Each local posting and subsequent correction needs confirmation. [Test transaction](../../tests/e2e/workspace.mjs) · [Proposed correction example](NEXT-STEPS.md#correcting-a-completed-ipo-round)
+
+### Reading an entry review
+
+The review shows a gain with a plus sign and a loss with a minus sign. At IPO finalisation, check the net result, each side’s share and the settlement separately. For example, a ₹16,000 sale less ₹14,000 allotment cost and ₹100 charges leaves ₹1,900. At 50% each, both parties earn +₹950. If one party collected all the proceeds, it owes the other party ₹950. Recording that payment is a separate step.
+
+The bank change combines all movements in the same account. Moving cash from an IPO reserve into available money and a partner’s reserve changes the split but moves ₹0 into or out of the bank. The balances below the change show the affected portions of that bank account after posting.
+
+The same review appears in saved drafts and approvals. Timeline uses the same signs for income, expenses, capital and loan balances. Raw accounting entries and exports keep their original debit and credit conventions.
 
 ### Profit, approvals and corrections
 

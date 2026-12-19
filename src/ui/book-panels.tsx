@@ -4,6 +4,9 @@ import {DateInput} from "./date-input";
 import {useEffect,useState} from "react";
 import {api} from "./http";
 import {SubmitForm} from "./forms";
+import {Effects} from "./review";
+import {day} from "./ledger-view";
+import {netResult} from "@/domain/money/review";
 import {NativeDetails} from "./native-currency";
 import {Entry,Review} from "./entry";
 import {decimalAmount,displayMoney,toMinor} from "@/domain/money/format";
@@ -13,10 +16,10 @@ export function useRows<T>(path:string,revision:number){
  useEffect(()=>{let on=true;api<T[]>(path).then(rows=>on&&set({path,rows,error:""})).catch(e=>on&&set({path,rows:[],error:e.message}));return()=>{on=false}},[path,revision]);
  return result.path===path?result:{path:"",rows:[] as T[],error:""};
 }
-type TimelineLine=NativeDisplay & {account:string;section?:string;purpose?:string;person?:string;amount_minor:string};
+type TimelineLine=import("./types").ReviewLine & {code:string};
 type TimelineRow={correctable?:boolean;editable?:boolean;
  id:string;seq:string;label:string|null;kind:string;happened_on:string;amount_minor:string|null;
- is_reversed:boolean;files:string[];item:string;lines:TimelineLine[];native:NativeDisplay[];
+ is_reversed:boolean;split_result?:Preview["deal"];files:string[];item:string;lines:TimelineLine[];native:NativeDisplay[];
  recorder:string;recorded_at:string;note:string|null;reference:string|null;reason:string|null;
  valuation_section:string|null;history:string[];corrections:string[];has_more:boolean;
 };
@@ -52,10 +55,10 @@ export function Timeline({data,revision,done,initialFilters=""}:{done:()=>void;d
   </form>
   {options.error&&<p role="alert">{options.error}</p>}
   {page.error?<p role="alert">{page.error}</p>:!page.path?<p>Loading timeline…</p>:!page.rows.length?<p className="empty">No records match these filters.</p>:page.rows.map(r=><details key={r.id}>
-   <summary><span>{r.label??r.kind.replaceAll("_"," ")} · {r.happened_on}{r.is_reversed?(r.item==="valuation"?" · Superseded":" · Reversed"):""}</span> <b className="money">{r.amount_minor===null?"—":money(r.amount_minor)}</b></summary>
+   <summary><span>{r.label??r.kind.replaceAll("_"," ")} · {day(r.happened_on)}{r.is_reversed?(r.item==="valuation"?" · Superseded":" · Reversed"):""}</span> <b className="money">{r.split_result?.outcome?(netResult(r.split_result.outcome)>0n?"+":"")+money(String(netResult(r.split_result.outcome))):r.amount_minor===null?"—":money(r.amount_minor)}</b></summary>
    <p>#{r.seq} · Recorded by {r.recorder} · {new Date(r.recorded_at).toLocaleString(undefined,{timeZone:data.book.time_zone,timeZoneName:"short"})}</p>
    {r.reference&&<p>Reference · {r.reference}</p>}{r.note&&<p>{r.note}</p>}{r.reason&&r.reason!==r.note&&<p>{r.reason}</p>}
-   {r.lines.length>0&&<><h3>Postings</h3><ul>{r.lines.map((l,i)=><li key={i}>{[l.account,l.section,l.purpose,l.person].filter(Boolean).join(" · ")} · {money(l.amount_minor)} <NativeDetails data={data} line={l}/></li>)}</ul></>}
+   {(r.lines.length>0||r.split_result)&&<Effects data={data} lines={r.lines.map(l=>({...l,account:l.code}))} kind={r.kind} deal={r.split_result}/>}
    {r.item==="valuation"&&<p>{r.valuation_section} · {r.amount_minor===null?"Valuation voided":money(r.amount_minor)} {r.native.map((l,i)=><NativeDetails key={i} data={data} line={l}/>)}</p>}
    {(r.history.length>0||r.corrections.length>0)&&<><h3>Posting history</h3><ul>{[...r.history,...r.corrections].map((h,i)=><li key={i}>{h}</li>)}</ul></>}
    {r.files.map((f,i)=><a className="button" key={f} href={"/api/v1/files/"+f}>Attachment {i+1}</a>)}

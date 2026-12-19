@@ -38,8 +38,9 @@ export function RecordActions({data,done,kind,item,restore,back,balance}:ItemPro
  }
  return <div className="record-actions">
   {!restore&&kind!=="loans"&&<Modal label={"Edit "+noun} trigger={<><Pencil/>Edit{kind==="parties"?" name":""}</>}>{close=>
-   <SubmitForm button="Save name" submit={fields=>api(path,{action:"rename",name:fields.name})} after={()=>finish(close)}>
+   <SubmitForm button="Save name" submit={fields=>api(path,{action:"rename",name:fields.name,holder:fields.holder?.trim()||undefined})} after={()=>finish(close)}>
     <label>Name<input name="name" defaultValue={item.name} required maxLength={kind==="methods"?40:kind==="headings"?60:80}/></label>
+    {(kind==="accounts"||kind==="sections"&&item.type==="bank")&&<label>Account holder<input name="holder" defaultValue={item.holder_name??""} maxLength={80} required={kind==="accounts"||!!item.holder_name}/><small>Use the same full name on the IPO application and bank account.</small></label>}
     {kind==="accounts"&&<small>This name changes everywhere this application account is used in this book.</small>}
     {kind==="parties"&&<small>This changes the contact’s name across this book, including loans and IPOs.</small>}
    </SubmitForm>}</Modal>}

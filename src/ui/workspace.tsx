@@ -1,4 +1,5 @@
 "use client";
+import {DownloadReport} from "./download-report";
 import {useEffect,useState} from "react";
 import {Home,Users,PlusCircle,HandCoins,UserRound,Settings,CheckCheck,Bell,History,Scale} from "lucide-react";
 import {Welcome,CreatePartnership} from "./welcome";
@@ -71,7 +72,9 @@ export function Workspace({initialTab="home",initialBook="",initialFilters="",ca
     <label>Type {data.book.name} to confirm<input name="name" required autoComplete="off"/></label>
     <button type="button" onClick={close}>Cancel</button>
    </SubmitForm>}
-  </Modal>}</div>
+  </Modal>}
+ <DownloadReport book={id} report={tab==="loans"?"loans":tab==="holdings"?"accounts":"book"}/>
+ </div>
  </>}
  {tab==="home"&&<>
   <Summary items={[["Partnership value",money(data.book,data.totals.total_value)],["My share",money(data.book,home.summary.cards.find(c=>c.id===id)?.capital??"0")]]}/>

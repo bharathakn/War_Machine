@@ -1,3 +1,4 @@
+import {verifyApplicationCopy,verifyReview} from "./review.mjs";
 import {verifyRecords} from "./records.mjs";
 import {verifyArchive} from "./partnership-archive.mjs";
 import {verifyIpoCreation} from "./ipo-create.mjs";
@@ -83,7 +84,7 @@ try{
  const day=(await database.query("select app.book_today($1)::text as day",[book])).rows[0].day;
  await verifyCurrency({A,B,C,ok,response,origin,day,database});
  await ok(A.context,base,"PATCH",{startDate:day});
- const bank=await ok(A.context,base+"/sections","POST",{name:"Bank 1",type:"bank"});
+ const bank=await ok(A.context,base+"/sections","POST",{name:"Bank 1",type:"bank",holder:"Example holder"});
  const data=await ok(A.context,base+"/workspace");
  const draft=async(type,payload)=>await ok(A.context,base+"/commands","POST",{id:crypto.randomUUID(),type,version:1,payload:{occurredOn:day,...payload}});
  const confirm=async(context,d)=>ok(context,base+"/commands/"+d.id+"/confirm","POST",{previewHash:d.preview_hash});
@@ -356,7 +357,7 @@ try{
  await A.page.locator(".ipo-cards a").filter({hasText:"Joint deal"}).click();
  await A.page.locator(".ipo-round > summary").filter({hasText:"IPO One"}).click();
  await A.page.getByText(/IPO One · corrections/).click();
- const correctSale=A.page.locator("details").filter({has:A.page.locator("summary").filter({hasText:/^Correct .*sale/})}).last();
+ const correctSale=A.page.locator("details").filter({has:A.page.locator("summary").filter({hasText:/^Correct .*sale/i})}).last();
  await correctSale.locator("summary").first().click();
  await correctSale.locator('[name="grossMinor"]').fill("6705");
  await correctSale.locator('[name="note"]').fill("Broker statement preview");
@@ -476,6 +477,8 @@ try{
  await verifyIpoCreation({A,B,origin,ok,response,day});
  await verifyArchive({A,B,C,origin,day,ok,response});
  await verifyRecords({A,C,origin,day,ok,response});
+ await verifyReview({A,ok,response,day,origin});
+ await verifyApplicationCopy({A,C,ok,day,origin});
  for(const job of ["morning","sweep"]){
   const r=await A.context.request.get(origin+"/api/jobs/"+job,{headers:{Authorization:"Bearer synthetic-scheduled-job-key"}});
   assert.equal(r.status(),200,job+" "+await r.text());

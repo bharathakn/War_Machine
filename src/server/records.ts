@@ -13,7 +13,7 @@ const targets={
  accounts:["application_accounts","label"], loans:["loans",null]
 } as const;
 const change=z.discriminatedUnion("action",[
- z.strictObject({action:z.literal("rename"),name:z.string().trim().min(1).max(80)}),
+ z.strictObject({action:z.literal("rename"),holder:z.string().trim().min(1).max(80).optional(),name:z.string().trim().min(1).max(80)}),
  z.strictObject({action:z.enum(["archive","restore","unlink"])})
 ]);
 
@@ -78,7 +78,13 @@ export async function manageRecord(db:Connection,book:string,kind:string,rawId:s
  let set=restore?"archived_at=null":"archived_at=now()";
  if(p.action==="rename"){
   if(p.name.length>(kind==="headings"?60:kind==="methods"?40:80))throw new HttpError(422,"NAME_TOO_LONG");
-  set=column+"=$3";args.push(p.name);
+  set=column+"=$3";
+  if(p.holder){
+   if(kind==="sections")await block("select 1 from app.sections where book_id=$1 and id=$2 and type<>'bank'","BANK_REQUIRED");
+   else if(kind!=="accounts")throw new HttpError(422,"INVALID_HOLDER");
+   set+=",holder_name=$4";
+  }
+  args.push(p.name);if(p.holder)args.push(p.holder);
  }else if(p.action==="unlink")set="real_account_id=null";
  else if(kind==="deals")set+=restore?",status='active'":",status='closed'";
  else if(kind==="sections"&&restore)set+=",heading_id=(select h.id from app.headings h where h.id=t.heading_id and h.archived_at is null)";

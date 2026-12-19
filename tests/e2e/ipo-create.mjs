@@ -76,7 +76,7 @@ export async function verifyIpoCreation({A,B,origin,ok,response,day}){
  const {id:round,deal_id:deal}=data.rounds[0];
  const us=data.sides.find(s=>s.deal_id===deal&&s.is_self).id;
  const partner=data.sides.find(s=>s.deal_id===deal&&!s.is_self).id;
- const bank=(await ok(A.context,path+"/sections","POST",{name:"Bank",type:"bank"})).id;
+ const bank=(await ok(A.context,path+"/sections","POST",{name:"Bank",type:"bank",holder:"Test"})).id;
  const account=await ok(A.context,path+"/deal-accounts","POST",{deal,label:"4",holder:"Test",side:us});
  const accountPath=path+"/deal-accounts/"+account.id;
  assert.equal((await response(B.context,accountPath+"/archive","POST",{deal})).status,403);
@@ -135,6 +135,8 @@ export async function verifyIpoCreation({A,B,origin,ok,response,day}){
 
  // A finalised IPO with a separate charge must undo every leg together.
  const snapshot=()=>ok(A.context,path+"/workspace");
+ const contribution=await ok(A.context,path+"/commands","POST",{id:crypto.randomUUID(),type:"member.contribute",payload:{member:data.book.member_id,bank,amountMinor:"1500000",occurredOn:day}});
+ await ok(A.context,path+"/commands/"+contribution.id+"/confirm","POST",{previewHash:contribution.preview_hash});
  const before=await snapshot();
  const saleRound=(await ok(A.context,path+"/deal-rounds","POST",{deal,name:"Encube Ethicals Ltd",on:day})).id;
  const record=(type,input)=>post("deal."+type,{...input,round:saleRound});
@@ -144,7 +146,7 @@ export async function verifyIpoCreation({A,B,origin,ok,response,day}){
  await record("charge",{side:us,amountMinor:"10000",bank});
  await record("finalise",{});
  const finalised=await snapshot();
- assert.equal(finalised.totals.bank,"1290000");
+ assert.equal(finalised.totals.bank,"2790000");
  assert.equal(finalised.totals.realised,"645000");
  assert.equal(finalised.totals.owed_by_us,"645000");
  await page.reload();

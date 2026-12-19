@@ -1,4 +1,5 @@
 "use client";
+import {DownloadReport} from "./download-report";
 import {RecordActions,TransactionActions} from "./record-actions";
 import {useState} from "react";
 import {ArrowRightLeft,CandlestickChart,Flag,Globe,HandCoins,Landmark,Layers,Pencil,Plus,ChartLine} from "lucide-react";
@@ -97,6 +98,7 @@ export function Markets({data,revision,done,category,section}:Props){
   <div className="book-title"><h1>{row&&<BrokerIcon name={row.name}/>}{row?.name??current.name}</h1>
    {row?<RecordActions data={data} done={done} kind="sections" item={data.sections.find(s=>s.id===row.id)??{id:row.id,name:row.name,type:row.type}} balance={row.amount_minor} back={accountUrl(book.id,category)}/>:
     headings.filter(h=>h.id===category).map(h=><RecordActions key={h.id} data={data} done={done} kind="headings" item={h} back={parent}/>)}
+   {active.length>0&&<DownloadReport book={book.id} report="accounts" sections={active.map(a=>a.id)}/>}
   </div>
   <Summary items={cash?[["Current balance",money(book,value)],["Money in",money(book,sum(active,"deposited"))],["Money out",money(book,sum(active,"withdrawn"))]]:
     [["Current value",money(book,value)],["Net invested",money(book,net)],["Gain",(gain>0n?"+":"")+money(book,gain)]]}/>
@@ -133,7 +135,7 @@ function NewAccount({data,category,done}:{data:BookData;category:Category;done:(
   <label>{market?"Broker name":"Account name"}<input name="name" required maxLength={80}/></label>
   <label>Statement currency<select name="currency" defaultValue={currency}>{data.currencies.map(c=><option key={c.code}>{c.code}</option>)}</select></label>
   {category.type==="physical"&&<label>Quantity unit<input name="unit" required maxLength={80}/></label>}
-  <label>Account holder (optional)<input name="holder" maxLength={80}/></label>
+  <label>{category.type==="bank"?"Account holder (required for IPOs)":"Account holder (optional)"}<input name="holder" maxLength={80}/></label>
  </SubmitForm>}</Modal>;
 }
 function Account({data,row,revision,done}:Omit<Props,"section"|"category">&{row:Holding}){
@@ -175,11 +177,12 @@ function Transactions({data,row,revision,done}:{done:()=>void;data:BookData;row:
    const other=r.lines.find(l=>l.section_id&&l.section_id!==row.id)?.section??"—";
    const delta=lines.reduce((total,l)=>total+BigInt(l.value_delta??l.amount_minor),0n);
    const line=delta!==0n;
+   const internal=!line&&lines.some(l=>l.code==="cash");
    const incoming=delta>0n;
    const type=({asset_deposit:"Deposit",asset_withdrawal:"Withdrawal",value_update:"Valuation"} as Record<string,string>)[r.kind]??r.label??r.kind;
    return <tr key={r.id}><td>{day(r.happened_on)}</td><td><span>{type}{r.is_reversed?" · Superseded":""}</span><TransactionActions data={data} done={done} row={r}/></td>
     <td>{incoming?other:line?row.name:"—"}</td><td>{incoming?row.name:other}</td>
-    <td className={line?incoming?"positive":"negative":""}>{line?incoming?"+":"−":""}{line?money(data.book,incoming?delta:-delta):r.amount_minor===null?"Voided":money(data.book,r.amount_minor)}
+    <td className={line?incoming?"positive":"negative":""}>{line?incoming?"+":"−":""}{internal?money(data.book,0n):line?money(data.book,incoming?delta:-delta):r.amount_minor===null?"Voided":money(data.book,r.amount_minor)}
      {r.native.map((l,i)=><NativeDetails key={i} data={data} line={l}/>)}</td></tr>;
   })}</tbody></table></div>
   {page.error?<p role="alert">{page.error}</p>:!page.rows.length&&<p>{page.path?"No matching records.":"Loading transactions…"}</p>}

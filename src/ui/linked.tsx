@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import {useIpoBank} from "./ipo-bank";
 import {Entry,Review} from "./entry";
 import {useRows} from "./book-panels";
 import {SubmitForm} from "./forms";
@@ -8,10 +9,17 @@ import {decimalAmount,displayMoney} from "@/domain/money/format";
 import type {BookData,HomeData,Preview} from "./types";
 import {commands} from "@/contracts/commands";
 
-type Offer={copy_declined:boolean;id:string;payload:Record<string,string>;type:string;review_id:string|null;status:string|null;preview:Preview;preview_hash:string};
+type Offer={application?:Record<string,string>;copy_declined:boolean;id:string;payload:Record<string,string>;type:string;review_id:string|null;status:string|null;preview:Preview;preview_hash:string};
 function DealCopy({offer,data,done}:{offer:Offer,data:BookData,done:()=>void}){
  const p=offer.payload,root="books/"+data.book.id+"/linked-drafts/"+offer.id;
  const [message,setMessage]=useState(""),[busy,setBusy]=useState(false),[applicationAccount,chooseApplicationAccount]=useState("");
+ const [bank,chooseBank]=useState(offer.preview?.details.bank??""),[holder,setHolder]=useState("");
+ const local=offer.application;
+ const mapped=local&&data.accounts.find(a=>a.id===local.dealAccount);
+ const applicant=applicationAccount?data.applicationAccounts.find(a=>a.id===applicationAccount)?.holder_name:holder;
+ const check=useIpoBank(data,!!local&&!offer.copy_declined&&(!offer.review_id||offer.status==="draft"),
+  local?{...local,amountMinor:decimalAmount(local.amountMinor,data.book.decimals),bank}:{},chooseBank,
+  local?{us:local.us,holder:applicant??""}:undefined);
  async function run(action:()=>Promise<unknown>){
   setBusy(true);setMessage("");
   try{await action();done();}catch(e){setMessage((e as Error).message);}finally{setBusy(false);}
@@ -24,17 +32,19 @@ function DealCopy({offer,data,done}:{offer:Offer,data:BookData,done:()=>void}){
   {offer.copy_declined?<button disabled={busy} onClick={()=>run(()=>api(root+"/decision",{decline:false}))}>Reconsider this event</button>:<>
    {(!offer.review_id||offer.status==="draft")&&<>
     <form onSubmit={e=>{e.preventDefault();const form=new FormData(e.currentTarget);
-      void run(()=>api(root+"/preview",{bank:form.get("bank")||undefined,applicationAccount:applicationAccount||undefined,accountLabel:form.get("accountLabel")||undefined}));}}>
-     {["deal.transfer","deal.apply","deal.result","deal.sale","deal.charge","deal.settle"].includes(p.type)&&
+      void run(()=>api(root+"/preview",{bank:form.get("bank")||undefined,holder:form.get("holder")||undefined,applicationAccount:applicationAccount||undefined,accountLabel:form.get("accountLabel")||undefined}));}}>
+     {["deal.transfer","deal.result","deal.sale","deal.charge","deal.settle"].includes(p.type)&&
        <label>Bank for money entering or leaving this book<select name="bank" defaultValue={offer.preview?.details.bank??""}><option value="">No bank movement here</option>
        {data.sections.filter(s=>s.type==="bank"&&s.currency===data.book.currency).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
-     {p.type==="deal.apply"&&!offer.review_id&&<>
+     {p.type==="deal.apply"&&!mapped&&!offer.review_id&&<>
       <label>Application account mapping<select value={applicationAccount} onChange={e=>chooseApplicationAccount(e.target.value)}>
        <option value="">Use the existing mapping or create a local label</option>
        {data.applicationAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
       {!applicationAccount&&<label>Label for a new application account (optional)<input name="accountLabel" maxLength={80}/></label>}
+      {local&&!applicationAccount&&<label>Account holder<input name="holder" required maxLength={80} value={holder} onChange={e=>setHolder(e.target.value)}/></label>}
      </>}
-     <button disabled={busy}>{offer.review_id?"Update copy preview":"Preview in my book"}</button>
+     {local&&<><p>Application amount · {money(local.amountMinor)}</p>{check.field}</>}
+     <button disabled={busy||check.blocked}>{offer.review_id?"Update copy preview":"Preview in my book"}</button>
     </form>
     <button disabled={busy} onClick={()=>run(()=>api(root+"/decision",{decline:true}))}>Decline this event</button>
    </>}

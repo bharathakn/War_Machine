@@ -321,3 +321,33 @@ dialog[aria-label="Delete partnership"] .primary {background:var(--bad)}
  .row:has(>.record-actions) {flex-wrap:wrap}
  .record-actions dialog .panel {padding:10px}
 }
+
+.review-effects h4 {margin:1.35rem 0 .3rem;font-weight:600;font-size:1rem;letter-spacing:-.015em}
+.review-effects .row {gap:6px 16px;flex-wrap:wrap;font-weight:450}
+.review-effects .row > span {min-width:0;overflow-wrap:anywhere}
+.review-effects .row > b {margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.review-effects .row small {display:block;color:var(--muted);font-size:.86rem;line-height:1.5}
+.review-effects .row small:empty {display:none}
+.review-effects .row small small {font-size:inherit}
+.review-balances {margin:.4rem 0 .75rem;padding:14px 16px 8px;background:var(--soft);border-radius:14px}
+.review-balances .row {padding:7px 0;font-size:.93rem}
+.review-balances strong {display:block;font-size:.82rem;color:var(--muted);margin-bottom:4px}
+
+.download-report {display:grid;gap:5px;font-size:14px;letter-spacing:normal;line-height:1.35;font-weight:500}
+.download-report button {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:7px 14px;color:#173573;border:1px solid #c7d7f0;background:#fffffff0}
+.download-report small,.ipo-bank [role="alert"] {color:var(--bad)}
+.book-title>.download-report:last-child {margin-left:auto}
+.book-title>.record-actions+.download-report:last-child {margin-left:0}
+.ipo-bank {display:grid;gap:5px;min-width:0}
+.ipo-bank button {justify-self:start;font-size:13px;min-height:32px;padding:5px 12px}
+.ipo-bank small {display:block}
+.ipo-bank p {margin:.3rem 0}
+.ipo-profits .summary-band {grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr));row-gap:24px;padding:26px 3%}
+.ipo-profits .summary-band>div {padding:0 12px;overflow-wrap:anywhere}
+.ipo-profits .wallet {display:none}
+.ipo-profits .summary-band strong {font-size:min(36px,calc(155cqw / var(--length)))}
+@media(max-width:760px){
+ .book-title>.download-report:last-child {margin-left:0}
+ .ipo-profits .summary-band {grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 0}
+ .ipo-profits .summary-band strong {font-size:min(26px,calc(155cqw / var(--length)))}
+}

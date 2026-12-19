@@ -9,9 +9,10 @@ import {holdings} from "./holdings";
 import {scheduledLoans} from "./scheduled-loans";
 import {ordinaryDraft} from "./personal-home";
 import {splitChoices} from "./payouts";
-import {prepareMirror} from "./mirror";
+import {localApplication,prepareMirror} from "./mirror";
 import {draftMove,moveOptions} from "./moves";
 import {manageRecord,deletedRecords} from "./records";
+import {ipoBanks} from "./ipo-banks";
 import {configureDeal,dealOptions} from "./deals";
 import {makeDraft,confirm} from "./commands";
 
@@ -45,6 +46,7 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
   const offset=z.coerce.number().int().min(0).max(1000000).parse(url.searchParams.get("offset")??0);
   return rows(`select c.id,c.type,c.preview,c.preview_hash,case when c.source_key is null then c.payload end payload from app.commands c where c.book_id=$1 and ${ordinaryDraft} order by c.created_at desc,c.id limit 25 offset $2`,[book,offset]);
  }
+ if(get&&action==="ipo-banks")return ipoBanks(db,book,date.parse(url.searchParams.get("on")));
  if(get&&action==="move-sections")return moveOptions(db,book);
  if(method==="POST"&&action==="move-sections")return draftMove(db,book,body);
  if(get && (action==="dashboard"||action==="workspace")){
@@ -95,17 +97,22 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
     left join app.parties p on p.book_id=i.book_id and p.id=i.party_id
     where i.book_id=$1 and i.status in ('pending','claimed') and i.expires_at>now()
     and (i.created_by=app.current_user_id() or app.is_admin($1)) order by i.created_at desc`):[];
-  return {book:b,pendingInvitations,deletedRecords:b.writable?await deletedRecords(db,book):[],performance,headings:await rows("select id,name from app.headings where book_id=$1 and archived_at is null order by sort_order,name,id"),splitChoices:b.kind==="partnership"?await splitChoices(db,book):[],currencies,paymentMethods:await paymentMethods(db),realAccounts,valuations,totals,sections,members,purposes,parties,loans,reports,funders,...await dealOptions(db,book)};
+  // Include names for held cash in reviews without offering system reserves in input fields.
+  const cashPurposes=await rows("select id,name,kind as type from app.purposes where book_id=$1 and archived_at is null");
+  return {book:b,cashPurposes,pendingInvitations,deletedRecords:b.writable?await deletedRecords(db,book):[],performance,headings:await rows("select id,name from app.headings where book_id=$1 and archived_at is null order by sort_order,name,id"),splitChoices:b.kind==="partnership"?await splitChoices(db,book):[],currencies,paymentMethods:await paymentMethods(db),realAccounts,valuations,totals,sections,members,purposes,parties,loans,reports,funders,...await dealOptions(db,book)};
  }
  if(get && action==="imports"){
   const before=id.optional().parse(url.searchParams.get("before")??undefined);
   return rows("select r.id,r.row_no,r.occurred_on::text,r.amount_minor,r.parsed,r.error,r.command_id,c.status,c.preview,c.preview_hash,c.actor_id=app.current_user_id() as author from app.import_rows r left join app.commands c on c.id=r.command_id where r.book_id=$1 and ($2::uuid is null or r.id<$2) order by r.id desc limit 50",[book,before]);
  }
- if(get&&action==="linked-drafts")return rows(`select c.id,c.payload,c.type,c.copy_declined,review.id as review_id,review.status,review.preview,review.preview_hash
+ if(get&&action==="linked-drafts")return (await rows(`select c.id,c.payload,c.type,c.copy_declined,review.id as review_id,review.status,review.preview,review.preview_hash,
+   case when c.type='linked.deal_event' and c.payload->>'type'='deal.apply' and (review.id is null or review.status='draft')
+     then app.mirror_event($1,c.id) end as mirror_event
    from app.commands c left join app.commands review on review.book_id=c.book_id and review.source_key='reviewed:'||c.id
    where c.book_id=$1 and c.source='linked' and c.actor_id=app.current_user_id()
    order by case when review.status='posted' or c.copy_declined then 1 else 0 end,
-     c.payload->>'round',coalesce((c.payload->>'order')::bigint,0),coalesce((c.payload->>'postedAt')::timestamptz,c.created_at),c.id limit 50 offset $2`,[book,z.coerce.number().int().min(0).max(1000000).parse(url.searchParams.get('offset')??0)]);
+     c.payload->>'round',coalesce((c.payload->>'order')::bigint,0),coalesce((c.payload->>'postedAt')::timestamptz,c.created_at),c.id limit 50 offset $2`,[book,z.coerce.number().int().min(0).max(1000000).parse(url.searchParams.get('offset')??0)]))
+   .map(({mirror_event,...r})=>mirror_event?{...r,application:localApplication(book,mirror_event)}:r);
  if(method==="POST"&&action==="linked-drafts/sync")return (await rows("select app.sync_deal_offers($1) added"))[0];
  if(method==="POST"&&path[0]==="linked-drafts"&&path.length===3){
   const offer=id.parse(path[1]);

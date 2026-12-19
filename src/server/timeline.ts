@@ -42,6 +42,7 @@ export async function timeline(db:Connection,book:string,params:URLSearchParams)
     where l.entry_id=t.id and $4 in (l.member_id,l.party_id,loan.borrower_party_id,fund.party_id,side.party_id)))
   order by seq desc limit 51)
  select t.id,t.item,t.kind,k.label,
+   case when t.kind='deal_finalise' then c.preview->'deal' end as split_result,
    e.reverses_entry_id is null and (app.is_admin($1) or e.recorded_by=app.current_user_id()) and
    (c.type like 'member.%' or c.type like 'money.%' or c.type like 'hold.%' or
     c.type in ('asset.deposit','asset.withdraw','entry.restore','entry.amend','setup.opening_cash','setup.opening_hold','setup.opening_payable','setup.opening_capital','setup.classify_difference'))
@@ -70,7 +71,8 @@ export async function timeline(db:Connection,book:string,params:URLSearchParams)
  left join lateral (
   select jsonb_agg(line order by line_no) lines,jsonb_agg(line order by line_no) filter(where native_minor is not null) native
   from (select l.line_no,l.native_minor,jsonb_strip_nulls(jsonb_build_object(
-   'account',a.label,'code',l.account,'value_delta',l.value_delta::text,'section_id',l.section_id,'section',s.name,'purpose',purpose.name,
+   'account',a.label,'code',l.account,'value_delta',l.value_delta::text,'section_id',l.section_id,'section',s.name,'purpose',purpose.name,'purpose_id',l.purpose_id,
+   'side_id',l.side_id,'loan_id',l.loan_id,'funder_id',l.funder_id,
    'person',coalesce(m.full_name,p.display_name),'amount_minor',l.amount_minor::text,
    'native_minor',l.native_minor::text,'native_currency',l.native_currency,'fx_rate',trim_scale(l.fx_rate)::text,
    'movement_native_abs',l.movement_native_abs::text,'movement_fx_rate',trim_scale(l.movement_fx_rate)::text)) line

@@ -17,13 +17,13 @@ function group(value:string){
  const match=/^(-?)(\d{1,18})(\.\d*)?$/.exec(raw);
  return match?match[1]+grouped.format(BigInt(match[2]))+(match[3]??""):value;
 }
-export function EntryAmount({name,label,initial,required,currency}:{name:string;label:string;initial:string;required:boolean;currency:string}){
+export function EntryAmount({name,label,initial,required,currency,onValue}:{onValue?:(value:string)=>void;name:string;label:string;initial:string;required:boolean;currency:string}){
  const [value,set]=useState(()=>group(initial));
  const match=/^(-?)(\d{1,18})(?:\.(\d+))?$/.exec(value.replaceAll(",",""));
  return <><input aria-label={label} name={name} value={value} inputMode="decimal" required={required} onChange={e=>{
   const el=e.currentTarget,raw=el.value,end=el.selectionStart??raw.length;
   const tail=raw.slice(end).replaceAll(",","").length,next=group(raw);
-  set(next);
+  set(next);onValue?.(next);
   if(raw!==next)requestAnimationFrame(()=>{
    if(el.value!==next||document.activeElement!==el)return;
    let pos=next.length,remaining=tail;

@@ -72,7 +72,7 @@ async function handle(req:Request,ctx:{params:Promise<{path:string[]}>}){
     return book;
    }
    if(method==="POST"&&path.length===3&&["agreements","shared-loans"].includes(path[0]))return sharedAction(db,user,path,body,emails);
-   if(path.length===3&&path[0]==="books"&&path[2]==="export"&&method==="GET")return exportBook(db,z.uuid().parse(path[1]),url.searchParams.get("format")??"xlsx");
+   if(path.length===3&&path[0]==="books"&&path[2]==="export"&&method==="GET")return exportBook(db,z.uuid().parse(path[1]),url.searchParams.get("format")??"xlsx",url.searchParams);
    if(path[0]==="books"&&path.length>=2){
     const result=await bookRequest(db,user,path[1],path.slice(2),method,body,url);
     if(path.length===3&&path[2]==="invitations"&&method==="POST"){
