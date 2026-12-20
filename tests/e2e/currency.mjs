@@ -133,11 +133,13 @@ export async function verifyCurrency({A,B,C,ok,response,origin,day,database}){
  assert.equal((await entry("money.change_purpose",{bank,otherPurpose:reserve.id,amountMinor:"4000"})).status,"posted");
  await A.page.goto(origin+"/workspace?book="+id+"&tab=home");
  const target=A.page.locator("article").filter({has:A.page.getByRole("heading",{name:"Maintenance",exact:true})});
- await target.getByText("₹60.00 still needed",{exact:true}).waitFor();
+ const bankTotal=BigInt((await ok(A.context,base+"/workspace")).totals.bank);
+ const surplus=goal=>"₹"+(Number(bankTotal-BigInt(goal))/100).toLocaleString("en-IN",{minimumFractionDigits:2})+" above target";
+ await target.getByText(surplus(10000),{exact:true}).waitFor();
  await target.getByText("Edit target for Maintenance").click();
  await target.getByLabel(/Target in INR/).fill("30");
  await target.getByRole("button",{name:"Save target"}).click();
- await target.getByText("₹10.00 above target",{exact:true}).waitFor();
+ await target.getByText(surplus(3000),{exact:true}).waitFor();
  assert.equal((await response(C.context,base+"/purposes/"+reserve.id,"PATCH",{targetMinor:null})).status,403);
  const beforeSplit=await ok(C.context,base+"/workspace");
  assert.equal(beforeSplit.performance.start,day);

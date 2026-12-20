@@ -30,7 +30,6 @@ flowchart TB
     subgraph X["Free outside services"]
         G["Google sign-in"]
         M["Gmail for email"]
-        Q["Groq for the AI assistant"]
         P["Browser push"]
     end
     subgraph H["GitHub Free"]
@@ -45,7 +44,6 @@ flowchart TB
     A --> F
     A --> G
     A --> M
-    A --> Q
     J --> DB
     J --> M
     J --> P
@@ -55,7 +53,7 @@ flowchart TB
     F --> B
 ```
 
-The browser talks only to War Machine's own address. The database, files, email and AI are reached by the server. The one exception is the redirect to Google for sign-in.
+The browser talks only to War Machine's own address. The database, files and email are reached by the server. The one exception is the redirect to Google for sign-in.
 
 ## 2. Software for each part
 
@@ -68,7 +66,6 @@ The browser talks only to War Machine's own address. The database, files, email 
 | Look and feel | Tailwind CSS, Radix UI, Lucide icons | Built into the site | ₹0 |
 | Email | Nodemailer and a dedicated Gmail account | Gmail | ₹0 |
 | Phone notifications | Web Push | Browser vendors | ₹0 |
-| AI assistant | Open model with strict JSON output | Groq Free | ₹0 |
 | Scheduled work | Cron | Vercel | ₹0 |
 | Code, tests, releases | Git, GitHub Actions | GitHub Free | ₹0 |
 | Backups | pg_dump, age encryption | Private GitHub repository | ₹0 |
@@ -80,8 +77,8 @@ Render is not used. Its free database is deleted after 30 days. See [decision D-
 
 1. **A book owns records.** A personal space is a book and a partnership is a book. One set of rules serves both.
 2. **Every money movement is a balanced entry.** Two or more lines that add up to exactly zero. Balances are always calculated.
-3. **One way to change money.** Command → preview → confirm → (approve) → post. Forms, AI, imports and borrower reports all use it.
-4. **The money engine is pure.** It knows nothing about screens, AI or databases, so a redesign cannot change a number.
+3. **One way to change money.** Command → preview → confirm → (approve) → post. Forms, imports and borrower reports all use it.
+4. **The money engine is pure.** It knows nothing about screens or databases, so a redesign cannot change a number.
 5. **The database is the last guard.** It refuses unbalanced entries, edits to history, missing approvals and cross-book access, even if the website code has a bug.
 6. **Outsiders get chosen fields, never rows.** Borrowers and co-investors read through narrow functions that return only their part.
 7. **Updates only add.** Each release is backed up, rehearsed on a masked copy, and compared by fingerprint.
@@ -128,7 +125,6 @@ Render is not used. Its free database is deleted after 30 days. See [decision D-
 ### Services inside the product
 | Document | Answers |
 |---|---|
-| [17 AI assistant](17-ai-assistant.md) | How a sentence becomes a safe draft |
 | [18 Notifications and jobs](18-notifications-and-jobs.md) | Alerts, reminders, scheduled work |
 | [19 Files, import, export, checking](19-files-import-export-checking.md) | Uploads, spreadsheets, reconciliation |
 

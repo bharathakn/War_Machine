@@ -1,4 +1,5 @@
 "use client";
+import {Rearrange} from "./list-order";
 import {Pencil,Trash2,Undo2,Unlink} from "lucide-react";
 import {decimalAmount} from "@/domain/money/format";
 import {Entry} from "./entry";
@@ -8,7 +9,7 @@ import {Modal,day,money} from "./ledger-view";
 import type {BookData,Option} from "./types";
 
 const nouns={sections:"account",headings:"category",banks:"registered bank",parties:"contact",
- purposes:"purpose",deals:"IPO partnership",rounds:"deal",accounts:"application account",loans:"loan",methods:"payment method"};
+ purposes:"goal",deals:"IPO partnership",rounds:"deal",accounts:"application account",loans:"loan",methods:"payment method"};
 export type RecordKind=keyof typeof nouns;
 type Props={data:BookData;done:()=>void};
 type ItemProps=Props & {kind:RecordKind;item:Option;restore?:boolean;back?:string;balance?:string};
@@ -19,7 +20,7 @@ const warnings:Partial<Record<RecordKind,string>>={
  methods:"Loans already using these payment details keep them.",
  purposes:"Release any money reserved for this purpose first.",
  parties:"Remove linked loans, IPO partnerships and invitations first. Linked users cannot be deleted here.",
- deals:"Delete the deals inside this partnership first. Its application accounts will be hidden with it.",
+ deals:"Delete the deals inside this partnership first. Shared book accounts remain available in other IPO partnerships.",
  loans:"Only closed loans can be removed. The payment history stays in Timeline."
 };
 
@@ -67,7 +68,7 @@ export function RecordActions({data,done,kind,item,restore,back,balance}:ItemPro
 export function RecordManager({data,done}:Props){
  const groups:[RecordKind,string,Option[]][]=[
   ["sections","Accounts and sections",data.sections],["headings","Categories",data.headings],
-  ["banks","My registered banks",data.realAccounts],["purposes","Purposes",data.purposes],
+  ["banks","My registered banks",data.realAccounts],["purposes","Savings goals",data.purposes],
   ["parties","Contacts and borrowers",data.parties],["methods","My payment methods",data.paymentMethods],
   ["deals","IPO partnerships",data.deals.filter(d=>!d.mirror)],["loans","Loans",data.loans]
  ];
@@ -90,6 +91,7 @@ export function RecordManager({data,done}:Props){
    </div>)}
   </details>}
   {groups.map(([kind,title,items])=>items.length>0&&<details key={kind}><summary>{title} ({items.length})</summary>
+   <Rearrange title={title} list={kind==="banks"||kind==="methods"?kind:data.book.id+":"+kind} items={items}/>
    {items.map(item=><div className="record-row" key={item.id}>
     <span>{kind==="deals"?<a href={"/workspace?book="+data.book.id+"&tab=deals&ipo="+item.id}>{item.name}</a>:item.name}
      <small>{item.type??item.status}</small></span>

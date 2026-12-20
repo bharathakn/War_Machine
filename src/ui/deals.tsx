@@ -1,4 +1,5 @@
 "use client";
+import {Rearrange} from "./list-order";
 import {DownloadReport} from "./download-report";
 import {RecordActions} from "./record-actions";
 import {DateInput} from "./date-input";
@@ -18,6 +19,7 @@ type Round=BookData["rounds"][number];
 type Account=BookData["accounts"][number];
 function ArchiveItem({data,item,restore=false,done}:Props&{item:Round|Account;restore?:boolean}){
  const round="ipo_name" in item;
+ const shared=!round&&data.book.kind==="partnership"&&data.sides.some(s=>s.id===item.responsible_side_id&&s.is_self);
  const label=(restore?"Restore ":"Delete ")+(round?"deal":"account");
  const name=round?item.ipo_name+" · "+day(item.opened_on):item.name+" · "+item.holder_name;
  const path="books/"+data.book.id+"/"+(round?"deal-rounds":"deal-accounts")+"/"+item.id+"/"+(restore?"restore":"archive");
@@ -31,6 +33,8 @@ function ArchiveItem({data,item,restore=false,done}:Props&{item:Round|Account;re
     <p>{round?(item.events?
      (restore?"Restoring this deal reapplies all its entries, including profit shares and settlements, on their original dates.":"Deleting this deal undoes its bank entries, applications, shares, sales, fees, profit shares and settlements on their original dates. The history stays in Timeline."):
      (restore?"This deal will return to the IPO list.":"This removes the deal from the IPO list. No entries have been posted.")):
+     shared?(restore?"Restore this account for all IPO partnerships in "+data.book.name+"?":
+       "This removes the account from new applications across all IPO partnerships in "+data.book.name+". Existing applications stay in their deal history."):
      (restore?"This account will be available for new applications again.":"This removes the account from new applications in this partnership. Existing applications stay in the deal history.")}</p>
     {round&&item.events>0&&<strong>Net change to bank and cash · {money(data.book,BigInt(item.cash_minor)*(restore?1n:-1n))}</strong>}
     {!restore&&<small>You can restore it under Deleted items in this partnership.</small>}
@@ -103,6 +107,7 @@ function IpoDashboard({data,home,done,base}:Props&{home:HomeData;base:string}){
   ]}/></div>
   <p className="muted">Blocked and allotted at cost · {money(data.book,data.totals.blocked)}</p>
   <div className="section-bar"><h2>My IPO partnerships</h2>
+   <Rearrange title="My IPO partnerships" list={data.book.id+":deals"} items={data.deals}/>
    {data.book.writable&&<NewPartnership data={data} done={done}/>}
   </div>
   {!data.deals.length&&<div className="panel ipo-empty"><UsersRound size={38}/>
@@ -155,6 +160,7 @@ export function Deals({data,home,ipo,revision,done}:Props&{home:HomeData;ipo?:st
   <div className="ipo-profits"><Summary items={[["IPO deals",String(scoped.rounds.length)],["Net profit or loss",ipoAmount(book,profit.total)],
    ...profit.sides.map(s=>[s.name+" · Share",ipoAmount(book,s.amount)] as [string,string])]}/></div>
   <div className="section-bar"><h2>IPO deals</h2>
+   <Rearrange title="IPO deals" list={data.book.id+":rounds"} items={scoped.rounds.map(r=>({...r,name:r.ipo_name}))}/>
    {editable&&<Modal label="Add IPO deal">{close=>book.start_date?
     <SubmitForm button="Create deal" submit={async fields=>{
      await api(root+"deal-rounds",{...fields,deal:deal.id});close();done();
@@ -169,6 +175,7 @@ export function Deals({data,home,ipo,revision,done}:Props&{home:HomeData;ipo?:st
    <h2>Profit sharing</h2>
    {scoped.sides.map(s=><div key={s.id} className="row"><span>{s.is_self?book.name:s.name}</span><b>{s.share_ppm/10000}%</b></div>)}
    <div className="section-bar"><h2>Application accounts</h2>
+   <Rearrange title="Application accounts" list={data.book.id+":accounts"} items={scoped.accounts.map(a=>({id:a.order_id,name:a.name+" · "+a.holder_name}))}/>
     {editable&&<Modal label="Add application account">{close=>
      <SubmitForm button="Add account" submit={async fields=>{
       await api(root+"deal-accounts",{...fields,deal:deal.id});close();done();
@@ -182,8 +189,11 @@ export function Deals({data,home,ipo,revision,done}:Props&{home:HomeData;ipo?:st
       <label>Responsible side<select name="side">{scoped.sides.map(s=><option key={s.id} value={s.id}>{s.is_self?book.name:s.name}</option>)}</select></label>
      </SubmitForm>}</Modal>}
    </div>
+   {book.kind==="partnership"&&!deal.mirror&&<p className="muted">Accounts assigned to {book.name} are shared across its IPO partnerships. Accounts assigned to an outside partner stay with that partner.</p>}
    {scoped.accounts.map(a=><div key={a.id} className="row">
-    <span><b>{a.name}</b> · {a.holder_name}</span>
+    <span><b>{a.name}</b> · {a.holder_name}
+     {book.kind==="partnership"&&!deal.mirror&&<small><br/>{scoped.sides.find(s=>s.id===a.responsible_side_id)?.is_self?"Shared in "+book.name:"Assigned to "+scoped.sides.find(s=>s.id===a.responsible_side_id)?.name}</small>}
+    </span>
     {editable&&<RecordActions kind="accounts" item={a} data={data} done={done}/>}
     {editable&&a.can_manage&&<ArchiveItem data={data} item={a} done={done}/>}
    </div>)}

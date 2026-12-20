@@ -1,4 +1,5 @@
 "use client";
+import {Rearrange} from "./list-order";
 import {RecordActions} from "./record-actions";
 import {useState} from "react";
 import {Summary,Modal,Forward,day,initials,money} from "./ledger-view";
@@ -18,6 +19,7 @@ export function Lending({data,done,give}:{data:BookData;done:()=>void;give:()=>v
  return <>
   <Summary items={[["Outstanding principal",money(book,total("outstanding"))],["Interest received",money(book,data.totals.interest)],["Overdue",money(book,total("arrears"))]]}/>
   <div className="section-bar"><h2>Borrowers</h2>
+   <Rearrange title="loans" list={book.id+":loans"} items={loans}/>
    {book.writable&&<div className="loan-tools">
     {active.length>0&&<button onClick={()=>setPayment(payment===null?"":null)}>Record payment</button>}
     <Modal label="Add borrower">{close=><SubmitForm button="Save borrower" submit={async fields=>{
@@ -25,7 +27,7 @@ export function Lending({data,done,give}:{data:BookData;done:()=>void;give:()=>v
     }}><label>Borrower name<input required name="name" maxLength={80}/></label></SubmitForm>}</Modal>
    </div>}
   </div>
-  {book.writable&&data.parties.length>0&&<details className="panel"><summary>Manage borrowers and contacts</summary>
+  {book.writable&&data.parties.length>0&&<details className="panel"><summary>Manage borrowers and contacts</summary><Rearrange title="contacts" list={book.id+":parties"} items={data.parties}/>
    {data.parties.map(p=><div key={p.id} className="record-row"><span>{p.name}</span><RecordActions kind="parties" item={p} data={data} done={done}/></div>)}
   </details>}
   {borrower&&data.parties.some(p=>p.id===borrower)&&<div className="alert" role="status">{data.parties.find(p=>p.id===borrower)?.name??"Borrower"} added. <a href={"/workspace?tab=give&book="+book.id+"&borrower="+borrower}>Give this borrower a loan</a></div>}

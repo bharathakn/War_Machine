@@ -65,7 +65,6 @@ There is no chart library. The few bars and meters are CSS and SVG, which keeps 
 | write-excel-file | 4.1.1 | Writes .xlsx |
 | fflate | 0.8.3 | Zips exports |
 
-The AI uses plain `fetch` behind an adapter, so no provider SDK is needed.
 
 ## 7. Quality tools (development only)
 
@@ -98,7 +97,7 @@ Biome replaces ESLint because ESLint 9 is end-of-life and the React plugin used 
 | Planned CSP in real Chrome with a Radix sheet | 0 violations with `get-nonce`, 1 without |
 | Google linking with a simulated Google | Takeover refused, verified linking works |
 
-Not verified, because they need your accounts: a real deploy to Vercel and Neon, Neon storage, real Google sign-in, Gmail delivery, push on real phones and live Groq calls.
+Not verified, because they need your accounts: a real deploy to Vercel and Neon, Neon storage, real Google sign-in, Gmail delivery, push on real phones.
 
 ## 9. Upgrade policy
 

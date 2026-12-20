@@ -22,7 +22,8 @@ export async function timeline(db:Connection,book:string,params:URLSearchParams)
  const result=await db.query(`with people as (select * from app.book_people($1)), page as (
   select t.*,rec.full_name recorder from app.timeline t
   left join people rec on rec.user_id=t.recorded_by
-  where t.book_id=$1 and ($2::bigint is null or t.seq<$2)
+  where t.book_id=$1 and ($2::bigint is null or (t.happened_on,t.seq) < (
+    select cursor_row.happened_on,cursor_row.seq from app.timeline cursor_row where cursor_row.book_id=$1 and cursor_row.seq=$2))
    and ($5::text is null or t.kind=$5) and ($6::date is null or t.happened_on >= $6)
    and ($7::date is null or t.happened_on <= $7)
    and ($8::text is null or t.is_reversed=($8='archived'))
@@ -40,8 +41,9 @@ export async function timeline(db:Connection,book:string,params:URLSearchParams)
     left join app.loans loan on loan.id=l.loan_id left join app.loan_funders fund on fund.id=l.funder_id
     left join app.deal_sides side on side.id=l.side_id
     where l.entry_id=t.id and $4 in (l.member_id,l.party_id,loan.borrower_party_id,fund.party_id,side.party_id)))
-  order by seq desc limit 51)
- select t.id,t.item,t.kind,k.label,
+  order by t.happened_on desc,t.seq desc limit 51)
+ select t.id,t.item,t.kind,k.label,original.kind original_kind,ok.label original_label,original.note original_note,
+   coalesce(oc.type,c.type) command_type,
    case when t.kind='deal_finalise' then c.preview->'deal' end as split_result,
    e.reverses_entry_id is null and (app.is_admin($1) or e.recorded_by=app.current_user_id()) and
    (c.type like 'member.%' or c.type like 'money.%' or c.type like 'hold.%' or
@@ -66,19 +68,26 @@ export async function timeline(db:Connection,book:string,params:URLSearchParams)
  from page t left join app.entry_kinds k on k.code=t.kind
  left join app.entries e on e.id=t.id and t.item='entry'
  left join app.commands c on c.id=e.command_id
+ left join app.entries original on original.id=e.reverses_entry_id and original.book_id=$1
+ left join app.entry_kinds ok on ok.code=original.kind
+ left join app.commands oc on oc.id=original.command_id
  left join app.valuations v on v.id=t.id and t.item='valuation'
  left join app.sections s on s.id=v.section_id
  left join lateral (
   select jsonb_agg(line order by line_no) lines,jsonb_agg(line order by line_no) filter(where native_minor is not null) native
   from (select l.line_no,l.native_minor,jsonb_strip_nulls(jsonb_build_object(
    'account',a.label,'code',l.account,'value_delta',l.value_delta::text,'section_id',l.section_id,'section',s.name,'purpose',purpose.name,'purpose_id',l.purpose_id,
-   'side_id',l.side_id,'loan_id',l.loan_id,'funder_id',l.funder_id,
+   'round',rnd.name,'deal',deal.name,'borrower',borrower.display_name,'side_id',l.side_id,'loan_id',l.loan_id,'funder_id',l.funder_id,
    'person',coalesce(m.full_name,p.display_name),'amount_minor',l.amount_minor::text,
    'native_minor',l.native_minor::text,'native_currency',l.native_currency,'fx_rate',trim_scale(l.fx_rate)::text,
    'movement_native_abs',l.movement_native_abs::text,'movement_fx_rate',trim_scale(l.movement_fx_rate)::text)) line
    from app.entry_lines l join app.account_codes a on a.code=l.account left join app.sections s on s.id=l.section_id
    left join app.purposes purpose on purpose.id=l.purpose_id left join people m on m.member_id=l.member_id
+   left join app.deal_rounds rnd on rnd.id=l.round_id
+   left join app.deals deal on deal.id=l.deal_id
+   left join app.loans loan on loan.id=l.loan_id
+   left join app.parties borrower on borrower.id=loan.borrower_party_id
    left join app.parties p on p.id=l.party_id where l.entry_id=e.id) detail
- ) post on true order by t.seq desc limit 50`,[book,f.before,f.section,f.person,f.kind,f.from,f.to,f.archived,f.purpose,f.metric]);
+ ) post on true order by t.happened_on desc,t.seq desc limit 50`,[book,f.before,f.section,f.person,f.kind,f.from,f.to,f.archived,f.purpose,f.metric]);
  return result.rows;
 }

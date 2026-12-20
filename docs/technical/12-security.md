@@ -7,7 +7,7 @@
 | Balances and history | Members, bugs, attackers, retries, races |
 | One book's privacy | Every other user |
 | Accounts | Password guessing, takeover, stolen links |
-| Personal data | Leaks through search, logs, email, AI, backups |
+| Personal data | Leaks through search, logs, email, backups |
 | Availability on free limits | Abuse that burns quotas |
 
 ## 2. Layers
@@ -118,7 +118,6 @@ Development mode needs a separate, looser policy.
 | Commands | 60 a minute | User |
 | Payment reports | 10 a day | User and loan |
 | Uploads | 20 an hour | User |
-| AI | 5 a minute, 15 a day | User |
 | Export | 5 a day | User |
 
 The app's keys are HMACs. The sign-in library's keys contain IP addresses, so the daily job deletes them after a day. If sign-up is abused, add Cloudflare Turnstile (free) through Better Auth's captcha plugin, and allow its origin in the CSP.
@@ -148,7 +147,7 @@ The app's keys are HMACs. The sign-in library's keys contain IP addresses, so th
 
 Allowed: request id, route template, status, duration, error code, hashed user id.
 
-Never: amounts, names, emails, phones, UPI IDs, notes, AI text, tokens, cookies, request bodies.
+Never: amounts, names, emails, phones, UPI IDs, notes, tokens, cookies, request bodies.
 
 Vercel keeps logs for one hour, so scrubbed errors are also kept in `error_events` for 30 days.
 
@@ -177,6 +176,6 @@ Vercel keeps logs for one hour, so scrubbed errors are also kept in `error_event
 - [ ] Real Google linking and takeover test on staging
 - [ ] CSP has no violations on every screen
 - [ ] Restore from an encrypted backup using the offline key
-- [ ] Two-step verification on GitHub, Vercel, Neon, Google, Groq
+- [ ] Two-step verification on GitHub, Vercel, Neon, Google
 - [ ] Privacy policy and terms reviewed
 - [ ] An independent person has tried to break access control

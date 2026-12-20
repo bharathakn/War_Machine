@@ -1,11 +1,12 @@
 "use client";
+import {Rearrange,useOrder} from "./list-order";
 import {DownloadReport} from "./download-report";
 import {ArrowRight,LockKeyhole,Bell,BookOpen} from "lucide-react";
 import {DateInput} from "./date-input";
 import {Brand} from "./brand";
 import {ProfileMenu} from "./profile-menu";
 import {Summary,money,Forward,Modal} from "./ledger-view";
-import type {HomeData} from "./types";
+import type {HomeData,BookData} from "./types";
 import {SubmitForm} from "./forms";
 import {api} from "./http";
 
@@ -21,6 +22,7 @@ function Partners({group}:{group:boolean}){
 
 type Gallery={
  home:HomeData;
+ personal:BookData;
  name:string;
  zone:string;
  logout:()=>void;
@@ -45,7 +47,9 @@ export function CreatePartnership({zone,created}:{zone:string;created:(id:string
  </SubmitForm>;
 }
 export function Welcome({account}:{account?:Gallery}){
+ const personal=account?.personal;
  const cards=account?.home.summary.cards??[];
+ const books=useOrder("books",personal?[{id:personal.book.id,name:"Personal ledger"},...cards]:[]);
  const groups=Map.groupBy(cards,c=>c.currency);
  const fallback=account?.home.summary.totals.find(t=>t.currency===account.home.books.find(b=>b.kind==="personal")?.currency)??{currency:"INR",decimals:2};
  return <>
@@ -59,14 +63,23 @@ export function Welcome({account}:{account?:Gallery}){
     const suffix=groups.size>1?" · "+currency:"";
     return <Summary key={currency} items={[["My current investment"+suffix,money(books[0],capital)],["Total across partnerships"+suffix,money(books[0],total)]]}/>;
    }):<Summary privateValues={!account} items={[["My current investment",account?money(fallback,0n):"—"],["Total across partnerships",account?money(fallback,0n):"—"]]}/>}
-   <section className="partnerships" aria-label="My partnerships">
-    <div className="section-bar"><div><h2>My partnerships</h2>
+   <section className="partnerships" aria-label="My books">
+    <div className="section-bar"><div><h2>My books</h2>
       {!cards.length&&<p className="muted">{account?"Create your first partnership or accept an invitation in your personal ledger.":"Log in to view your partnerships and personal ledger."}</p>}
      </div>
+     <Rearrange title="books" list="books" items={books}/>
      {account?<Modal label="Create partnership">{close=><CreatePartnership zone={account.zone} created={()=>{close();account.done();}}/>}</Modal>:<a className="button primary" href="/sign-in">Log in <ArrowRight size={18}/></a>}
     </div>
     <div className="ledger-grid">
-     {cards.map((card,i)=>{
+     {books.map((item,i)=>{
+      const card=cards.find(c=>c.id===item.id);
+      if(!card)return personal&&<a key={item.id} href={"/workspace?book="+personal.book.id+"&tab=personal"} className="ledger-card private-book">
+      <span className="symbol color3"><BookOpen/></span>
+      <span className="card-text"><b>Personal ledger</b>
+       <span className="pair"><span><small>Ledger value</small>{money(personal.book,personal.totals.total_value)}</span>
+       <span><small>Free cash</small>{money(personal.book,personal.totals.free_cash)}</span></span>
+      </span><Forward/>
+     </a>;
       return <button key={card.id} className="ledger-card" aria-label={card.name} onClick={()=>account?.open("home",card.id)}>
        <span className={"symbol color"+i%4}><Partners group={i%2===0}/></span>
        <span className="card-text"><b>{card.name}</b>
@@ -77,7 +90,7 @@ export function Welcome({account}:{account?:Gallery}){
      })}
     </div>
    </section>
-   {account&&<div className="actions"><button onClick={()=>account.open("personal")}><BookOpen size={17}/>Personal ledger</button>
+   {account&&<div className="actions dashboard-tools">
     {account.home.invites.length>0&&<button onClick={()=>account.open("personal")}>Invitations ({account.home.invites.length})</button>}
     <button onClick={()=>account.open("notifications")}><Bell size={17}/>Notifications</button></div>}
    {account&&<details className="panel"><summary>Download Excel reports</summary>

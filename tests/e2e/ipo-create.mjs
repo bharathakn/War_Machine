@@ -119,7 +119,8 @@ export async function verifyIpoCreation({A,B,origin,ok,response,day}){
  const archived=await ok(A.context,path+"/workspace");
  assert.equal(archived.totals.bank,"0");
  assert.equal(archived.accounts.length+archived.rounds.length+archived.transfers.length,0);
- assert.equal(archived.deletedAccounts[0].id,account.id);
+ assert.equal(archived.deletedAccounts.length,2);
+ assert(archived.deletedAccounts.every(a=>a.order_id===account.id));
  assert.deepEqual(archived.deletedRounds.map(r=>r.id),[second.id,round]);
  assert.equal((await response(A.context,endpoint+"/archive","POST",{deal,events:2})).status,422);
  await page.locator(".ipo-deleted summary").click();
@@ -180,4 +181,42 @@ export async function verifyIpoCreation({A,B,origin,ok,response,day}){
  await ok(B.context,path+"/deal-rounds/"+ownRound.id+"/restore","POST",{deal,events:0});
  await post("deal.finalise",{round:ownRound.id});
  assert.equal((await response(B.context,path+"/deal-rounds/"+ownRound.id+"/archive","POST",{deal,events:1})).status,403);
+
+ // The same book account is usable in existing and future IPO partnerships.
+ const other=data.deals.find(d=>d.id!==deal);
+ const otherMapping=(await snapshot()).accounts.find(a=>a.deal_id===other.id);
+ assert.equal(otherMapping.order_id,account.id);
+ assert.equal(otherMapping.responsible_side_id,data.sides.find(s=>s.deal_id===other.id&&s.is_self).id);
+ const samarth=await ok(B.context,path+"/deals","POST",{name:"Samarth",newParties:["Samarth"],parties:[],section:data.sections[0].id});
+ const linked=(await snapshot()).accounts.find(a=>a.deal_id===samarth.id);
+ assert.equal(linked.order_id,account.id);
+ assert.equal((await response(B.context,path+"/deal-accounts/"+linked.id+"/archive","POST",{deal:samarth.id})).status,403);
+ await ok(A.context,path+"/records/accounts/"+linked.id,"POST",{action:"rename",name:"Shared applicant",holder:"Test"});
+ await ok(A.context,path+"/deal-accounts","POST",{deal,label:"Outside account",holder:"External",side:partner});
+ const active=await snapshot();
+ assert.equal(active.accounts.filter(a=>a.name==="Shared applicant").length,3);
+ assert.equal(active.accounts.filter(a=>a.name==="Outside account").length,1);
+ assert.equal(active.applicationAccounts.filter(a=>a.name==="Shared applicant").length,1);
+ for(const b of (await ok(A.context,"/api/v1/home")).books.filter(b=>b.id!==id)){
+  const separate=await ok(A.context,"/api/v1/books/"+b.id+"/workspace");
+  assert(!separate.applicationAccounts.some(a=>a.name==="Shared applicant"));
+  assert(!separate.accounts.some(a=>a.order_id===account.id));
+ }
+ const next=await ok(A.context,path+"/deal-rounds","POST",{deal:samarth.id,on:day,name:"New issue"});
+ await page.goto(origin+"/workspace?book="+id+"&tab=deals&ipo="+samarth.id);
+ await page.locator(".ipo-settings").getByText("Shared applicant",{exact:true}).waitFor();
+ const form=page.locator(".ipo-round");
+ await form.locator(":scope > summary").click();
+ await button("Record application").click();
+ await form.locator("input[name=occurredOn]").fill(day);
+ await form.locator("select[name=dealAccount]").selectOption(linked.id);
+ await form.locator("input[name=amountMinor]").fill("100");
+ await form.locator(".ipo-bank select").waitFor();
+ assert.equal(await form.locator(".ipo-bank select").inputValue(),bank);
+ await button("Preview entry").click();
+ await button("Confirm entry").click();
+ await form.getByText(/Shared applicant/).first().waitFor();
+ const posted=await snapshot();
+ assert(posted.applications.some(a=>a.round_id===next.id&&a.label==="Shared applicant"));
+ assert.deepEqual(posted.applications.filter(a=>a.round_id!==next.id),active.applications);
 }

@@ -13,7 +13,6 @@ A money product is only as trustworthy as its tests. **A release with a failing 
 | API | Vitest | App with a test database | Permissions, errors, idempotency |
 | Browser | Playwright | Phone and desktop sizes | Journeys work |
 | Accessibility | axe and manual | Every screen | WCAG 2.2 AA |
-| AI | Evaluation set | Real model | Nothing invented |
 | Recovery | Workflows | Dumps and branches | Backups and updates are safe |
 
 ## 2. Money properties
@@ -104,7 +103,6 @@ A test enumerates route files and fails if one has no contract test.
 | J13 | Correction of own and someone else's entry |
 | J14 | Import history and drafts |
 | J15 | Check with mismatch → issue → resolved |
-| J16 | Assistant: question, follow-ups, confirm, limit reached |
 | J17 | Open invite link with confirmation |
 | J18 | Account deletion and cancel |
 | J19 | Viewer sees everything and can change nothing |

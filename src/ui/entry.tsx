@@ -11,6 +11,42 @@ import {toMinor,displayMoney,decimalAmount} from "@/domain/money/format";
 import type {BookData,Preview} from "./types";
 import {useIpoBank} from "./ipo-bank";
 import {api} from "./http";
+import {availableCash,type IpoBank} from "@/domain/money/ipo-banks";
+
+function TransferAccounts({data,selected,change}:{data:BookData;selected:Record<string,string>;change:(v:Record<string,string>)=>void}){
+ const accounts=data.sections.filter(s=>s.type==="bank");
+ const on=selected.occurredOn;
+ const [balances,setBalances]=useState<IpoBank[]>([]);
+ const [error,setError]=useState("");
+ useEffect(()=>{
+  let live=true;
+  setBalances([]);setError("");
+  if(on)api<IpoBank[]>("books/"+data.book.id+"/ipo-banks?on="+on)
+   .then(rows=>{if(live)setBalances(rows);}).catch(e=>{if(live)setError(e.message);});
+  return ()=>{live=false;};
+ },[on,data.book.id]);
+ const {bank="",otherBank=""}=selected;
+ const source=balances.find(b=>b.id===bank);
+ return <>
+  <label>From account<select name="bank" value={bank} required onChange={e=>{
+   const from=e.target.value;
+   change({...selected,bank:from,otherBank:from===otherBank?"":otherBank});
+  }}><option value="">Choose…</option>{accounts.map(a=>{
+   const b=balances.find(b=>b.id===a.id);
+   return <option key={a.id} value={a.id}>{a.name}{b&&a.id!==bank?" · "+displayMoney(String(availableCash(b)),data.book.currency,data.book.decimals)+" available":" · "+a.currency}</option>;
+  })}</select>
+   {source&&<small className="source-balance" aria-live="polite">Available · {displayMoney(String(availableCash(source)),data.book.currency,data.book.decimals)}</small>}
+  </label>
+  <label>To account<select name="otherBank" value={otherBank} required onChange={e=>change({...selected,otherBank:e.target.value})}>
+   <option value="">Choose…</option>{accounts.filter(a=>a.id!==bank).map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}
+  </select></label>
+  <div className="transfer-help">
+   <button type="button" disabled={!bank||!otherBank} onClick={()=>change({...selected,bank:otherBank,otherBank:bank})}>Swap accounts</button>
+   <small>{accounts.length<2?"Add a second account in Cash & Bank to transfer funds.":"Records a transfer in this book only. "+(on?"Balances allow for later entries.":"Enter the date to see available balances in "+data.book.currency+".")}</small>
+   {error&&<p role="alert">{error}</p>}
+  </div>
+ </>;
+}
 
 function choices(field:Field,data:BookData,type:string,round:string,member:string){
  const kind=fields[field][1];
@@ -22,7 +58,7 @@ function choices(field:Field,data:BookData,type:string,round:string,member:strin
  if(kind==="proceeds")return data.proceeds.filter(p=>p.round_id===round).map(p=>({...p,name:p.name+" · "+displayMoney(p.kind==="sale"?p.proceeds_minor:p.charges_minor,data.book.currency,data.book.decimals)}));
  const deal=data.rounds.find(r=>r.id===round)?.deal_id;
  if(kind==="side")return data.sides.filter(s=>!deal||s.deal_id===deal);
- if(kind==="dealAccount")return data.accounts.filter(a=>!deal||a.deal_id===deal)
+ if(kind==="dealAccount")return data.accounts.filter(a=>a.deal_id===deal)
   .map(a=>({...a,name:a.name===a.holder_name?a.name:a.name+" · "+a.holder_name}));
  if(kind==="application")return data.applications;
  if(kind==="funder")return data.funders;
@@ -113,12 +149,16 @@ export function Entry({data,editDraft,initial="member.contribute",preset={},impo
  if(!data.book.writable)return <p className="alert">This book is read-only for your account.</p>;
  if(!data.book.start_date)return <p className="alert">Choose the book’s opening date under Setup before recording an entry.</p>;
  return <section className="panel"><h2>{draft?"Review entry":"Record an entry"}</h2>{draft?<><Review preview={draft.preview} data={data}/><div className="actions"><button disabled={busy} className="primary" onClick={()=>run(async()=>{const r=await api<{id:string,status:string,changed?:boolean,preview:Preview,preview_hash:string}>(path+"/"+draft.id+"/confirm",{previewHash:draft.preview_hash});if(r.changed){setDraft(r);setMsg("The ledger changed. Review the updated amounts and confirm again.");return;}setMsg(r.status==="posted"?"Entry posted.":"Sent for approval.");setDraft(null);setId(crypto.randomUUID());save(preset);select(preset);done();})}>Confirm entry</button><button disabled={busy} onClick={()=>{setDraft(null);setId(crypto.randomUUID());}}>Edit</button></div></>:<form onChange={()=>setId(crypto.randomUUID())} onSubmit={e=>{e.preventDefault();const form=e.currentTarget;void run(()=>request(form));}}>
- <label>Action<select aria-label="Action" value={type} disabled={locked||!!linkedId||!!preset.payoutSplit} onChange={e=>{setType(e.target.value);select({});save({});setAmendError("");}}>{Object.entries(commands).map(([key,s])=><option key={key} value={key}>{s.label}</option>)}</select></label><div className="formgrid" key={type}>{names.map(f=>{const [defaultLabel,kind]=fields[f],options=choices(f,data,type,round,selected.member);
+ <label>Action<select aria-label="Action" value={type} disabled={locked||!!linkedId||!!preset.payoutSplit} onChange={e=>{setType(e.target.value);const defaults:Record<string,string>=initial==="member.contribute"&&preset.bank&&!editDraft&&e.target.value!=="deal.apply"?{bank:preset.bank}:{};select(defaults);save(defaults);setAmendError("");}}>{Object.entries(commands).filter(([key])=>key!=="money.change_purpose"||type===key).map(([key,s])=><option key={key} value={key}>{s.label}</option>)}</select></label><div className="formgrid" key={type}>{names.map(f=>{const [defaultLabel,kind]=fields[f],options=choices(f,data,type,round,selected.member);
+ if(type==="money.transfer"&&f==="bank")return <TransferAccounts key={f} data={data} selected={selected} change={select}/>;
+ if(type==="money.transfer"&&f==="otherBank")return null;
+ if(f==="purpose"||f==="otherPurpose")
+  return selected[f]?<small key={f}>Existing allocation · {data.cashPurposes.find(p=>p.id===selected[f])?.name??"Previous reserve"}<input type="hidden" name={f} value={selected[f]}/></small>:null;
  if(locked&&preset[f]&&(f==="entry"||f==="occurredOn"&&type.startsWith("entry.")||f==="valuation"||f==="valueAction"||f==="loan"&&(type==="loan.change_terms"||type==="loan.close")))
   return <input key={f} type="hidden" name={f} value={preset[f]}/>;
  if(applying&&f==="bank")return <div key={f}>{bank.field}</div>;
  const label=type==="deal.result"&&f==="costMinor"?"Total allotment cost":defaultLabel;
- const required=f==="occurredOn"||def.required.includes(f)||f==="units"&&!!physical?.quantity_unit&&type!=="asset.update_value";if(kind==="dealFunding")return <DealFunding key={f} data={data} initial={saved[f]} onValue={v=>update(f,v)}/>;if(kind==="funding")return <Funding key={f} data={data} initial={saved[f]}/>;return <label key={f}>{f==="units"&&physical?.quantity_unit?"Quantity ("+physical.quantity_unit+")":label}{!required&&!(type.startsWith("deal.")&&f==="bank")&&<small>Optional</small>}{options?<select name={f} onChange={e=>select({...selected,[f]:e.target.value})} defaultValue={saved[f]??""} required={required}><option value="">Choose…</option>{options.filter(o=>!locked||editDraft||!preset[f]||preset[f]===o.id).map(o=><option key={o.id} value={o.id}>{o.name}{"currency" in o&&o.currency!==data.book.currency?" ("+o.currency+")":""}</option>)}</select>:kind==="money"||kind==="zeroMoney"?<EntryAmount name={f} label={label} initial={saved[f]??""} required={required} currency={data.book.currency} onValue={applying?v=>update(f,v):undefined}/>:kind==="date"?<DateInput onValue={applying?v=>update(f,v):undefined} name={f} required={required} defaultValue={saved[f]??(type.startsWith("setup.opening")&&f==="occurredOn"?data.book.start_date!:"")}/>:<input name={f} required={required} onChange={f==="entry"?e=>select({...selected,entry:e.target.value}):undefined} defaultValue={saved[f]??""} type={kind==="months"?"number":"text"} inputMode={["money","zeroMoney","percent"].includes(kind)?"decimal":undefined}/>}</label>;})}{slots.map(slot=><CurrencyAmount key={slot.key+slot.section.id+(original?.id??"")} slot={slot} data={data} initialAmount={saved["native-"+slot.key]??(oldQuotes[slot.key]?decimalAmount(oldQuotes[slot.key].nativeMinor,slot.section.decimals):"")} initialRate={saved["rate-"+slot.key]??oldQuotes[slot.key]?.rate}/>)}
+ const required=f==="occurredOn"||def.required.includes(f)||f==="units"&&!!physical?.quantity_unit&&type!=="asset.update_value";if(kind==="dealFunding")return <DealFunding key={f} data={data} initial={saved[f]} onValue={v=>update(f,v)}/>;if(kind==="funding")return <Funding key={f} data={data} initial={saved[f]}/>;return <label key={f}>{f==="units"&&physical?.quantity_unit?"Quantity ("+physical.quantity_unit+")":label}{!required&&!(type.startsWith("deal.")&&f==="bank")&&<small>Optional</small>}{options?<select name={f} onChange={e=>select({...selected,[f]:e.target.value})} defaultValue={saved[f]??""} required={required}><option value="">Choose…</option>{options.filter(o=>!locked||editDraft||!preset[f]||preset[f]===o.id).map(o=><option key={o.id} value={o.id}>{o.name}{"currency" in o&&o.currency!==data.book.currency?" ("+o.currency+")":""}</option>)}</select>:kind==="money"||kind==="zeroMoney"?<EntryAmount name={f} label={label} initial={saved[f]??""} required={required} currency={data.book.currency} onValue={applying?v=>update(f,v):undefined}/>:kind==="date"?<DateInput onValue={applying||type==="money.transfer"?v=>update(f,v):undefined} name={f} required={required} defaultValue={saved[f]??(type.startsWith("setup.opening")&&f==="occurredOn"?data.book.start_date!:"")}/>:<input name={f} placeholder={f==="note"?"Reason for this entry, e.g. for IPO":undefined} required={required} onChange={f==="entry"?e=>select({...selected,entry:e.target.value}):undefined} defaultValue={saved[f]??""} type={kind==="months"?"number":"text"} inputMode={["money","zeroMoney","percent"].includes(kind)?"decimal":undefined}/>}</label>;})}{slots.map(slot=><CurrencyAmount key={slot.key+slot.section.id+(original?.id??"")} slot={slot} data={data} initialAmount={saved["native-"+slot.key]??(oldQuotes[slot.key]?decimalAmount(oldQuotes[slot.key].nativeMinor,slot.section.decimals):"")} initialRate={saved["rate-"+slot.key]??oldQuotes[slot.key]?.rate}/>)}
  {type==="asset.correct_value"&&priorValue&&<p>Selected statement · {priorValue.value_minor===null?"Voided":displayMoney(priorValue.value_minor,data.book.currency,data.book.decimals)}{priorValue.fx_rate&&<NativeDetails data={data} line={priorValue}/>}</p>}
  {differenceAvailable&&<fieldset><legend>Conversion difference in {data.book.currency}</legend><label>Record as<select name="differenceKind" defaultValue={saved.differenceKind??""} onChange={e=>select({...selected,differenceKind:e.target.value})}><option value="">No difference</option><option value="gain">Income</option><option value="charge">Charge</option></select></label>{selected.differenceKind&&<label>Difference amount<input name="differenceMinor" required inputMode="decimal" defaultValue={saved.differenceMinor??""}/></label>}</fieldset>}
  </div>{type==="entry.amend"&&amendError&&<p role="alert">{amendError}</p>}{type==="profit.split"&&<small>Custom method uses percentages in this order: {data.members.filter(m=>m.role!=="viewer").map(m=>m.name).join(", ")}.</small>}<div><button className="primary" disabled={busy||bank.blocked||type==="entry.amend"&&!original}>Preview entry</button></div></form>}<p className="alert" role="status">{msg}</p></section>;

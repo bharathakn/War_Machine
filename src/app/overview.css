@@ -1,0 +1,204 @@
+/* Personal and shared books use the same card and keep separate balances. */
+.dashboard .private-book .symbol svg {stroke-width:1.7}
+.dashboard .ledger-card .pair>span {min-width:0;overflow-wrap:anywhere}
+.dashboard .private-book .pair {grid-template-columns:50% 50%}
+.dashboard .dashboard-tools {margin:24px 0}
+.opening-alert,.overview-heading,.book-export,.split-line {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.book-export h2,.book-export .actions,.overview-heading h2,.overview-heading h3 {margin:0}
+.book-export.panel .actions {margin:0}
+.book-overview,.personal-overview {--pad:clamp(18px,2vw,28px);font-variant-numeric:tabular-nums}
+.book-overview {display:grid;gap:var(--space);margin:0 0 var(--space)}
+.overview-columns,.overview-pair,.balance-layout {display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:var(--space)}
+.overview-pair {grid-template-columns:repeat(2,minmax(0,1fr))}
+.personal-overview {margin-bottom:34px}
+.work :is(.personal-overview,.book-overview) :is(section,article) {margin-bottom:0;min-width:0}
+:is(.personal-overview,.book-overview) .panel {padding:var(--pad)}
+:is(.personal-overview,.book-overview) .panel>h2,.overview-heading>h2 {display:flex;align-items:center;gap:10px;letter-spacing:-.035em;font-size:clamp(20px,1.65vw,24px)}
+:is(.personal-overview,.book-overview) h2>svg {flex:none;color:var(--brand);width:23px;height:23px;stroke-width:1.8}
+:is(.personal-overview,.book-overview) :is(h3,dd,dt,b,strong,small) {overflow-wrap:anywhere}
+:is(.personal-overview,.book-overview) h3 {font-size:17px;letter-spacing:-.02em}
+:is(.personal-overview,.book-overview) :is(.subtle,small) {color:var(--muted);font-size:14px}
+:is(.personal-overview,.book-overview) .panel>small {display:block;line-height:1.5;margin-top:14px}
+.overview-heading {margin-bottom:18px}
+.overview-heading .jump {min-height:36px;color:var(--brand);padding:6px 10px;font-size:14px;box-shadow:none;background:var(--soft);border-color:transparent}
+.overview-heading .jump:hover {background:#e0ecff}
+.book-overview .gain {color:#097452}
+.book-overview .loss {color:var(--bad)}
+.book-shortcuts {display:flex;gap:10px;flex-wrap:wrap}
+.book-shortcuts svg {width:18px;height:18px}
+.book-shortcuts button:nth-last-child(2) {margin-left:auto}
+.overview-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space)}
+.overview-metrics a {padding:20px var(--pad);border-radius:20px;border:1px solid #d7e4fa;background:linear-gradient(115deg,#edf4ff,#fafcff);color:var(--ink);text-decoration:none;display:grid;align-content:space-between;gap:8px}
+.overview-metrics a:nth-child(2) {background:linear-gradient(115deg,#e7f7f2,#f8fffd);border-color:#cdece3}
+.overview-metrics a:nth-child(3) {background:linear-gradient(115deg,#f3eeff,#fcfbff);border-color:#e6ddf8}
+.overview-metrics a:hover {box-shadow:var(--lift);border-color:#9ab9f1}
+.overview-metrics span {display:flex;align-items:center;justify-content:space-between;gap:6px;color:#48546a;font-size:15px;font-weight:500}
+.overview-metrics strong {font-size:clamp(24px,2vw,32px);letter-spacing:-.035em;line-height:1.2}
+.overview-metrics svg {flex:none}
+.book-overview dl,.personal-overview dl,.book-overview dd,.personal-overview dd {margin:0}
+.figures {display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.figures dt,.position-list dt {color:var(--muted);font-size:14px}
+.figures dd {font-weight:600;font-size:20px;letter-spacing:-.025em}
+.book-overview a:not(.balance-account) {text-decoration:none;color:inherit}
+.book-overview a:not(.overview-metrics a,.balance-account):hover {text-decoration:underline;color:var(--brand)}
+.book-overview .targets a {color:var(--brand);font-weight:600}
+.currency-position {background:#f4f8ff;border-radius:16px;padding:16px;margin-top:12px}
+.currency-position h3 {font-size:14px;color:#265cba}
+.currency-position .figures {grid-template-columns:repeat(3,minmax(0,1fr))}
+.currency-position .figures>div {display:flex;flex-direction:column;justify-content:space-between}
+.attention .row {flex-wrap:wrap;font-weight:500;gap:8px}
+.attention .row button {font-size:14px;min-height:36px;color:#164fa8}
+.attention p:empty {display:none}
+.empty-note {font-size:15px;color:var(--muted);margin:0;padding:14px 16px;background:#f6f8fc;border-radius:14px;display:flex;align-items:center;gap:10px}
+.empty-note svg {color:#08735a;flex:none}
+.performance .subtle {margin:-6px 0 18px}
+.performance-table table {font-size:15px}
+.performance-table :is(td,th) {padding:11px 10px;border-bottom:1px solid #e8edf6;font-weight:500}
+.performance-table thead th {background:#f1f5fc;font-size:13px;color:#445474}
+.performance-table thead th:first-child {border-radius:10px 0 0 10px}
+.performance-table thead th:last-child {border-radius:0 10px 10px 0}
+.performance-table tbody tr:last-child>* {font-weight:650;border-bottom:none}
+.performance-table tbody tr:hover {background:#f8faff}
+.performance-table td a {display:block}
+.allocations,.finance-activity .position-list {border-top:1px solid var(--line);padding-top:18px;margin-top:18px}
+.book-activity>button {background:none;display:flex;width:100%;text-align:left;justify-content:start;border:0;border-radius:0;box-shadow:none;padding:16px 4px;border-bottom:1px solid #e8edf6;font-weight:500;gap:10px}
+.book-activity>button:hover {background:#f8faff;color:var(--brand)}
+.book-activity button svg {color:#667999;flex:none}
+.book-activity button b {margin-left:auto;padding:3px 10px;border-radius:12px;background:#f2f5fa;color:#516179;font-size:14px}
+.book-activity button .pending {background:#e4efff;color:#124fb4}
+.overview-columns .book-activity {align-self:start}
+.targets .figures {padding:14px 18px;background:#f4f8ff;border-radius:15px}
+.targets .empty-note {padding:16px 0 0;background:none}
+.targets article {margin-top:22px}
+.targets article+article {padding-top:18px;border-top:1px solid var(--line)}
+.targets article .overview-heading {margin-bottom:10px}
+.split-line {font-size:15px}
+.targets progress {display:block;width:100%;height:10px;border:0;accent-color:var(--brand);margin:12px 0;border-radius:99px;overflow:hidden;background:#e8eef8}
+.targets progress::-webkit-progress-bar {background:#e8eef8}
+.targets progress::-webkit-progress-value {background:linear-gradient(90deg,#70b3ff,#2863ee);border-radius:99px}
+.targets details {border:0;padding:8px 0 0}
+.targets details summary {color:var(--brand);font-size:14px;min-height:30px}
+.targets details form {max-width:440px}
+.balance-layout>div+div {background:#f5f8fd;padding:18px;border-radius:16px}
+.balance-account {display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;padding:15px 0}
+.balance-account+.balance-account {border-top:1px solid #e8edf6}
+.balance-account small {display:block}
+.balance-account svg {color:#6480ae;flex:none}
+.balance-account:hover {color:var(--brand)}
+.balance-account b,.member-name b {margin-left:auto;font-size:18px}
+.position-list dl>div,dl.position-list>div {display:flex;align-items:baseline;gap:10px;justify-content:space-between;padding:5px 0}
+.position-list dd {text-align:right;font-size:15px;font-weight:560}
+.partner-capital article {border:1px solid var(--line);padding:18px;border-radius:16px}
+.member-name {display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.member-name h3 {margin:0}
+.member-name>span {display:grid;place-items:center;width:40px;height:40px;border-radius:50%;font-weight:600;flex:none}
+.book-history>details {padding:0}
+.book-history>details>summary {padding:16px 0;line-height:1.5}
+.book-history>details>summary b {float:right;margin-left:8px}
+.book-history>details>summary::after {content:"";display:block;clear:both}
+.book-history>details[open] {padding-bottom:20px}
+.book-history>form {padding-bottom:16px}
+@media(max-width:960px){
+ .overview-columns,.balance-layout {grid-template-columns:minmax(0,1fr)}
+ .overview-metrics span {font-size:14px}
+ .personal-overview {margin-bottom:24px}
+}
+@media(max-width:760px){
+ .overview-pair {grid-template-columns:minmax(0,1fr)}
+ .book-shortcuts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .book-shortcuts button {padding:8px;font-size:14px}
+ .book-shortcuts button:nth-last-child(2) {margin:0}
+ .book-shortcuts button.icon-edit {grid-column:1/-1;order:1}
+ .overview-metrics {gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .overview-metrics a {padding:14px;border-radius:16px}
+ .overview-metrics strong {font-size:22px}
+ .overview-metrics a:first-child {grid-column:1/-1}
+ .overview-metrics span {align-items:start}
+ .performance-table table {font-size:14px}
+ .performance-table :is(td,th) {padding:10px 5px}
+ .performance-table td {white-space:normal;overflow-wrap:anywhere}
+ .performance-table table {table-layout:fixed}
+ .performance-table tr>*:first-child {width:39%}
+ .balance-account {gap:8px}
+ .balance-account b,.member-name b {font-size:16px}
+ .balance-account svg:first-child {display:none}
+ .overview-heading {gap:10px}
+ .targets .overview-heading>.primary {font-size:14px;padding:7px 12px;min-height:36px}
+ .book-history>details>summary b {float:none;display:block;margin:6px 0 0 16px}
+}
+@media(max-width:560px){
+ .currency-position .figures {display:grid;grid-template-columns:1fr;gap:10px}
+ .currency-position .figures>div {flex-direction:row;align-items:baseline;gap:10px}
+ .currency-position dd,.figures dd {font-size:17px}
+ .book-overview .book-activity>button {font-size:15px}
+ .book-export .actions {width:100%}
+ .book-export .actions a {font-size:14px;padding:8px 12px}
+}
+.book-title:has([aria-label="Delete partnership"])>.download-report:last-child {margin-left:0}
+.summary-band strong a {color:inherit;text-decoration:none}
+.summary-band strong a:hover {text-decoration:underline}
+.book-activity button span {display:grid;gap:3px;text-align:left}
+.book-activity button span small {font-weight:400;line-height:1.4}
+.book-activity .check-note {padding:14px;background:#f4f8ff;border-radius:14px}
+.check-note strong {font-weight:550;display:block;color:var(--ink)}
+.reserve-tools {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.reserve-tools>.icon-edit {padding:5px 12px;min-height:36px;border:1px solid var(--line);color:var(--brand);font-size:14px}
+.targets .reserve-tools dialog {width:min(690px,94vw)}
+.targets .reserve-tools .panel {padding:0;border:0}
+@media(min-width:961px){
+ .overview-columns .book-activity {align-self:stretch;display:flex;flex-direction:column}
+ .book-activity>button {flex:1}
+}
+
+/* Account tools and the shared order editor */
+.section-bar > h2:first-child,.partnerships > .section-bar > div:first-child {margin-right:auto}
+button.icon-edit:has(.lucide-list-ordered),button.icon-edit:has(.lucide-arrow-right-left) {
+ padding:8px 15px;min-height:40px;gap:7px;border:1px solid var(--line);background:white;
+ color:var(--brand);font-size:15px;border-radius:999px;box-shadow:0 2px 5px #1733660d
+}
+button.icon-edit:has(.lucide-list-ordered):hover,button.icon-edit:has(.lucide-arrow-right-left):hover {background:var(--soft)}
+.order-editor ol {padding:0;margin:14px 0;max-height:50dvh;overflow:auto}
+.order-editor li {display:flex;align-items:center;gap:4px;padding:9px 0;border-top:1px solid var(--line)}
+.order-editor li span {flex:1;min-width:0;overflow-wrap:anywhere;font-weight:550}
+.order-editor li button {padding:0;min-width:36px;min-height:36px;box-shadow:none}
+.order-editor li button:disabled {opacity:.32}
+.order-editor .actions {justify-content:flex-end}
+.actions.account-tools,.history-controls:not(:empty) {margin-top:18px}
+.create-book:has(.transfer-help),.create-book:has(.review-effects) {width:min(94vw,680px)}
+.transfer-help {display:flex;align-items:center;gap:12px;grid-column:1/-1}
+.transfer-help button {flex-shrink:0}
+.source-balance {color:var(--brand);font-weight:600}
+.create-book:has(.transfer-help) .panel {padding:0;margin:0;border:none;box-shadow:none}
+.create-book:has(.transfer-help) .panel > h2,.create-book:has(.transfer-help) label:has(select[aria-label="Action"]:disabled) {display:none}
+.movements .actions {margin-block:0;flex-wrap:wrap}
+.movements .history-controls:not(:empty) {margin-top:16px}
+.movements td:is(:nth-child(2),:nth-child(3),:nth-child(4)) {white-space:normal;overflow-wrap:anywhere}
+.movements button.transaction-toggle {
+ display:inline-flex;align-items:center;justify-content:flex-start;min-height:36px;padding:3px 0;
+ background:none;border:0;box-shadow:none;gap:6px;color:var(--brand);font:inherit;
+ font-weight:550;text-align:left;white-space:normal
+}
+.transaction-toggle svg {flex:none}
+.transaction-toggle[aria-expanded=true] svg {transform:rotate(180deg)}
+.transaction-note {max-width:30ch;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
+.movements .detail-row td:last-child {
+ grid-area:auto;grid-column:1/-1;white-space:normal;text-align:left;font-weight:400;
+ font-size:15px;overflow-wrap:anywhere;background:var(--soft);border-radius:12px;color:inherit
+}
+.transaction-detail {padding:12px;line-height:1.5;overflow-wrap:anywhere}
+.transaction-detail p {margin:6px 0}
+.transaction-detail .review-effects {margin-top:16px}
+@media(max-width:760px){
+ .movements tbody tr:not(.detail-row) {grid-template-columns:minmax(0,1fr) minmax(90px,auto)}
+ .movements td.no-party {display:none}
+ .movements td:last-child {max-width:42vw;overflow-wrap:anywhere}
+ .movements .detail-row td:last-child {max-width:100%}
+ .movements .record-actions.compact>.icon-edit {font-size:12px;padding:3px 7px}
+}
+@media(max-width:600px){
+ .order-editor li {flex-wrap:wrap;gap:8px}
+ .order-editor li span {flex-basis:100%}
+ .transfer-help {flex-wrap:wrap}
+ .movements select {max-width:100%;width:100%}
+ .transaction-note {max-width:100%}
+}

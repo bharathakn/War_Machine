@@ -129,7 +129,6 @@ These are the only types the database accepts from another book.
 6. Approval action and whether a locked period is touched.
 7. A correction rule: what must be undone first, and which facts reverse with it.
 8. Tests: a normal case, each question, each error, a reversal, a locked date.
-9. An AI slot map, or an explicit "forms only".
 
 ## 12. Confirmation pipeline
 

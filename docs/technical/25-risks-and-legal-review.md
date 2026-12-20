@@ -15,9 +15,8 @@ The legal section is **not legal advice**. It lists what research turned up so a
 | R7 | Regulatory duty triggered by a public lending tool | Medium | High | §3. Review before public launch |
 | R8 | An operator or stolen owner credential reads data | Low | Very high | Two-step verification, logged tools, honest disclosure |
 | R9 | Invitation goes to the wrong person, because phones are unverified | Medium | High | Username confirmation, confirmed links, unlink |
-| R10 | Scope: this is a large product for a small team | High | Medium | Phases, forms before AI, personal use before public |
+| R10 | Scope: this is a large product for a small team | High | Medium | Phases, personal use before public |
 | R11 | Vercel Hobby's non-commercial rule | Low now | Medium | No ads, fees or payments on Hobby |
-| R12 | AI invents or leaks | Low | Medium | Evidence rule, replacement, consent, confirmation |
 
 ## 2. Product risks to watch when you start using it
 
@@ -32,7 +31,7 @@ The legal section is **not legal advice**. It lists what research turned up so a
 ### Personal data: Digital Personal Data Protection Act and Rules
 - The Rules were notified in November 2025. Most duties (notice, consent, safeguards, rights, breach reporting, children's data) apply from **13 May 2027**. Some sources say 14 May. No notified change shortening this was found.
 - Needed before public launch: privacy notice, consent records, a way to exercise rights, a grievance contact, a breach procedure and a processor list.
-- Data is stored in Singapore and AI text is processed in the United States. Confirm neither is restricted at launch.
+- Data is stored in Singapore. Confirm the deployment location is permitted before launch.
 - Users are 18 or over, which avoids parental-consent duties.
 - Sources: [timeline](https://www.amsshardul.com/insight/enforcement-of-the-dpdp-act-and-notification-of-the-dpdp-rules/) · [proposed change](https://dpdprules.org/blog/dpdp-18-months-to-12-months-proposal)
 
@@ -82,7 +81,6 @@ The legal section is **not legal advice**. It lists what research turned up so a
 | Roles and storage on real Neon. Pooling was tested on local PgBouncer | First setup |
 | Vercel with AI co-authored commits | First preview |
 | Google sign-in branding without a domain | First setup |
-| Groq free limits and Zero Data Retention on your account | First setup |
 | Gmail deliverability | First setup |
 | Push on real Android and iPhone | Build |
 | Performance from India to Singapore | First deploy |

@@ -47,11 +47,5 @@ await check("Private object write, read and removal",async()=>{
   if((await fetch(url,{redirect:"manual",signal:AbortSignal.timeout(12000)})).ok)throw new Error();
  }finally{if(!(await client.fetch(url,{method:"DELETE",signal:AbortSignal.timeout(12000)})).ok)throw new Error();}
 });
-if(process.env.GROQ_API_KEY)await check("Groq model availability",async()=>{
- for(const model of [required("AI_MODEL"),required("AI_FALLBACK_MODEL")]){
-  const response=await fetch("https://api.groq.com/openai/v1/models/"+encodeURIComponent(model),{headers:{Authorization:"Bearer "+process.env.GROQ_API_KEY},signal:AbortSignal.timeout(10000)});
-  if(!response.ok)throw new Error();
- }
-});
 console.table(results);
 if(results.some(r=>r.status==="failed"))process.exitCode=1;

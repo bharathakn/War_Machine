@@ -1,4 +1,5 @@
 "use client";
+import {Rearrange} from "./list-order";
 import {RecordActions} from "./record-actions";
 import { useState } from "react";
 import { api } from "./http";
@@ -34,6 +35,7 @@ export function PaymentMethods({
   return (
     <details>
       <summary>Payment methods</summary>
+      <Rearrange title="payment methods" list="methods" items={data.paymentMethods}/>
       {data.paymentMethods.map((m) => (
         <details key={m.id}>
           <summary>{m.name}</summary>

@@ -1,8 +1,8 @@
 "use client";
 import {useState} from "react";
-import {displayMoney} from "@/domain/money/format";
+import {ChartPie,ListChecks,CheckCircle2} from "lucide-react";
 import {useRows} from "./book-panels";
-import {Modal} from "./ledger-view";
+import {Modal,money} from "./ledger-view";
 import {SubmitForm} from "./forms";
 import {Review,Entry,draftFields} from "./entry";
 import {api} from "./http";
@@ -21,7 +21,7 @@ export interface PersonalSummary {
  claims:{id:string;book_id:string;kind:string;claimant:string}[];
 }
 
-export function PersonalHome({home,personal,open,done}:{home:HomeData;personal:string;open:(book:string,tab:Destination)=>void;done:()=>void}){
+export function PersonalHome({home,open,done}:{home:HomeData;open:(book:string,tab:Destination)=>void;done:()=>void}){
  const {totals,attention,claims}=home.summary;
  const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const name=(id:string)=>home.books.find(b=>b.id===id)?.name;
@@ -29,18 +29,22 @@ export function PersonalHome({home,personal,open,done}:{home:HomeData;personal:s
   setBusy(true);setMessage("");
   try{await api(path,body);done();}catch(e){setMessage((e as Error).message);}finally{setBusy(false);}
  }
- return <>
-  <section className="panel"><h2>My position</h2>{totals.map(t=>{
-   const money=(value:string)=>displayMoney(value,t.currency,t.decimals);
-   return <div key={t.currency}><h3>{t.currency}</h3><div className="grid3">
-    <div className="tile"><small>My partnership capital</small><strong>{money(t.capital)}</strong></div>
-    <div className="tile"><small>Owed to me</small><strong>{money(t.receivable)}</strong></div>
-    <div className="tile"><small>I owe on linked loans</small><strong>{money(t.payable)}</strong></div>
-   </div></div>;
-  })}<small>Partnership capital excludes unshared profit. Owed to me includes my personal book’s share of outstanding loans and reimbursements due to me.</small></section>
-  <section className="panel"><h2>Needs my attention</h2>
-   {!attention.length&&!claims.length&&!home.invites.length&&<p>Nothing waiting for you.</p>}
-   {attention.map(a=><div key={a.book_id+a.kind} className="row"><span>{name(a.book_id)}</span><button onClick={()=>open(a.book_id,tasks[a.kind][1])}>{tasks[a.kind][0]} ({a.count})</button></div>)}
+ const count=attention.reduce((n,a)=>n+a.count,0)+claims.length+home.invites.length;
+ return <div className="personal-overview overview-columns">
+  <section className="panel"><h2><ChartPie/>My position</h2>
+   {totals.map(t=><div className="currency-position" key={t.currency}>
+    <h3>{t.currency}</h3>
+    <dl className="figures">
+     <div><dt>My partnership capital</dt><dd>{money(t,t.capital)}</dd></div>
+     <div><dt>Owed to me</dt><dd>{money(t,t.receivable)}</dd></div>
+     <div><dt>I owe on linked loans</dt><dd>{money(t,t.payable)}</dd></div>
+    </dl>
+   </div>)}
+   <small>Partnership capital excludes unshared profit. Owed to me includes my share of personal loans and reimbursements due to me.</small>
+  </section>
+  <section className="panel attention"><h2><ListChecks/>Needs my attention</h2>
+   {!count&&<p className="empty-note"><CheckCircle2 size={20}/>Nothing waiting for you.</p>}
+  {attention.map(a=><div key={a.book_id+a.kind} className="row"><span>{name(a.book_id)}</span><button onClick={()=>open(a.book_id,tasks[a.kind][1])}>{tasks[a.kind][0]} ({a.count})</button></div>)}
    {claims.map(c=><div key={c.id}><p>@{c.claimant} claimed the {c.kind.replaceAll("_"," ")} invitation for {name(c.book_id)}.</p><div className="actions">
     {(["confirm","revoke"] as const).map(action=><button key={action} disabled={busy} onClick={()=>decide("invitations/decide",{id:c.id,action})}>{action==="confirm"?"Confirm claimant":"Revoke invitation"}</button>)}</div></div>)}
    {home.invites.map(i=><div key={i.id}><p>{i.inviter?.name} invited you as {i.kind.replaceAll("_"," ")}{i.bookName?" · "+i.bookName:""}.</p><div className="actions">
@@ -48,7 +52,7 @@ export function PersonalHome({home,personal,open,done}:{home:HomeData;personal:s
     <button disabled={busy} onClick={()=>decide("invitations/decide",{id:i.id,action:"decline"})}>Decline invitation</button></div></div>)}
    <p role="status">{message}</p>
   </section>
- </>;
+ </div>;
 }
 
 export function SavedDrafts({data,revision,done}:{data:BookData;revision:number;done:()=>void}){

@@ -10,7 +10,6 @@
 | Files | Local folder adapter | Staging bucket | Not used | Production bucket |
 | Email | Printed to the terminal | Only to an allow-list | none | Gmail |
 | Push | Local keys | Staging keys | none | Production keys |
-| AI | Mock | Groq with low limits | none | Groq |
 | Jobs | Run by hand | Run by hand | none | Cron |
 
 Preview deployments never receive production secrets.
@@ -26,7 +25,6 @@ Every one is free. Turn on two-step verification everywhere and save recovery co
 | 3 | Neon | Production and staging projects | Singapore, Postgres 18 |
 | 4 | Vercel Hobby | Project linked to GitHub | Use the same email as Git commits |
 | 5 | Google Cloud | OAuth client | No billing needed |
-| 6 | Groq | API key | Switch on Zero Data Retention if offered |
 
 Never add a payment card. That makes accidental charges impossible.
 
@@ -139,7 +137,7 @@ vercel deploy --prebuilt --prod
 | Backup | Workflow failure email | Nightly |
 | Errors | `error_events` summary through an operator script | Weekly |
 | Jobs | `job_runs` | Weekly |
-| Limits | Neon, Vercel, GitHub, Groq dashboards | Weekly |
+| Limits | Neon, Vercel, GitHub dashboards | Weekly |
 | Email | `service_usage` | Weekly |
 | Security updates | Dependabot | Continuous |
 
@@ -149,7 +147,7 @@ The health endpoint doesn't touch the database, and the freshness check wakes it
 
 - [ ] Neon: CU-hours, transfer, storage
 - [ ] Vercel: CPU, invocations, origin transfer
-- [ ] Email and AI counters
+- [ ] Email counters
 - [ ] Integrity clean and jobs green
 - [ ] Last backup present
 - [ ] Error summary
@@ -160,7 +158,7 @@ The health endpoint doesn't touch the database, and the freshness check wakes it
 | Symptom | Likely cause | Do |
 |---|---|---|
 | Every query fails | CU-hours or transfer exhausted | Check Neon. Maintenance banner. [03 §9](03-free-services-and-limits.md#9-when-free-is-no-longer-enough) |
-| Writes fail, reads work | 1 GB reached | Switch off sign-ups and AI, then follow 03 §9. **Never delete ledger rows** |
+| Writes fail, reads work | 1 GB reached | Switch off sign-ups, then follow 03 §9. **Never delete ledger rows** |
 | First request of the day slow | Database waking | Normal |
 | No email | Password changed, so app password revoked, or 500 reached | New app password, or wait |
 | Google sign-in error | Redirect mismatch, or unverified local account | Check URI. Ask the user to use Forgot password |
@@ -168,7 +166,6 @@ The health endpoint doesn't touch the database, and the freshness check wakes it
 | Deploy blocked | Commit author | §4 |
 | Jobs didn't run | Cron disabled after rollback, or secret changed | Vercel cron settings, then run by hand |
 | Integrity problem | Bug or manual edit | Stop releases, branch the database, investigate |
-| AI failing | Limit or retired model | Change `AI_MODEL`. Forms keep working |
 | Push missing on iPhone | Not installed | User adds it to Home Screen |
 
 ## 10. Operator tools

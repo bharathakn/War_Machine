@@ -47,7 +47,7 @@ Base path `/api/v1`. JSON, camelCase, session cookie.
 | GET | `/me/real-accounts` | self | Accounts with portions across my books |
 | POST | `/me/real-accounts` | self | Register |
 | PATCH | `/me/real-accounts/:id` | self | Edit or archive |
-| POST | `/me/consents` | self | Grant or withdraw, for example AI |
+| POST | `/me/consents` | self | Grant or withdraw |
 | POST | `/me/deletion` | self, fresh | Start 14-day deletion |
 | DELETE | `/me/deletion` | self | Cancel |
 | GET | `/me/export` | self, fresh | Zip of everything I can export |
@@ -188,13 +188,6 @@ Base path `/api/v1`. JSON, camelCase, session cookie.
 | POST | `/books/:bookId/imports/:id/run` | writer | History and drafts |
 | PATCH | `/books/:bookId/imports/:id/rows/:rowId` | writer | Label or fix |
 | GET | `/books/:bookId/export` | reader | Spreadsheet or CSV zip |
-
-### AI
-| Method | Path | Who | Does |
-|---|---|---|---|
-| GET | `/ai/usage` | self | Remaining today |
-| POST | `/books/:bookId/ai/messages` | writer | Question, answer or draft |
-| POST | `/books/:bookId/ai/sessions/:id/answer` | self | Answer a follow-up |
 
 ### Outside v1
 | Path | Trigger |

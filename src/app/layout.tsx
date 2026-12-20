@@ -1,6 +1,7 @@
 import type {Metadata,Viewport} from "next";
 import "./style.css";
 import "./design.css";
+import "./overview.css";
 import localFont from "next/font/local";
 const geist=localFont({src:"../../node_modules/next/dist/next-devtools/server/font/geist-latin.woff2",weight:"100 900",display:"swap"});
 import {Pwa} from "@/ui/pwa";

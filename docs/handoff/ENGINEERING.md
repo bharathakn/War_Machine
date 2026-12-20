@@ -2,6 +2,12 @@
 
 **12 December 2026** · [Build record and screen guide](README.md) · [Next build and owner checklist](NEXT-STEPS.md)
 
+## IPO application accounts
+
+[Migration 36](../../db/migrations/36_partnership_ipo_accounts.sql) links each active book-owned applicant to the local responsible side in each active IPO partnership in the same partnership book. Creation and restoration run the same idempotent query. Personal books, mirrored deals and outside partners are excluded. The original mapping supplies the permission and ordering key. Each application references the mapping for its own deal so bank matching, posting and history stay scoped to that deal.
+
+[IPO browser coverage](../../tests/e2e/ipo-create.mjs) checks reuse in existing and newly created partnerships, creator permissions, edits, deletion, restoration, bank selection and isolation from other books.
+
 ## Run a two-partner local review
 
 The demo needs Node.js 24 and Docker with Compose. It runs on the same computer as the browser. The web server binds to loopback on port 3000 and the PostgreSQL 18 container publishes to loopback on port 54329. The database uses a persistent volume, so closing a browser or restarting the preview preserves entries. [Local launcher](../../scripts/local.mjs) · [Database container](../../docker-compose.yml)
@@ -17,7 +23,7 @@ The demo needs Node.js 24 and Docker with Compose. It runs on the same computer 
 
 2. Leave the preview running. In a second terminal in the same directory run `npm run local:demo`. On first use it prepares two verified accounts, separate personal books and **Local test partnership**. It is safe to rerun with the same demo configuration. Existing configuration and ledger activity are preserved. If the initializer was already configured for your own addresses, use that configuration or a separate demo installation. [Demo bootstrap](../../scripts/local-demo.mjs)
 3. Open the [local sign-in page](http://localhost:3000/sign-in) in a normal and a private window. Use `partner.one@example.test` and `partner.two@example.test`, one per window. Read the generated passwords on your own computer in `~/.config/war-machine/demo-logins.json`. The local environment is in `~/.config/war-machine/local.env`. Both files are created owner-readable/writable. For an email-dependent step, read the local inbox with `npm run local:mail -- partner.one@example.test`, substituting the intended recipient.
-4. For an existing build, `npm run local:preview` starts the database, applies pending migrations and serves the built application. After a source change, rebuild first. `npm run local:start` starts the development server. Cloud accounts, real payment details and hosted AI credentials are unnecessary for this review.
+4. For an existing build, `npm run local:preview` starts the database, applies pending migrations and serves the built application. After a source change, rebuild first. `npm run local:start` starts the development server. Cloud accounts and real payment details are unnecessary for this review.
 
 ### A short review both partners can repeat
 
@@ -30,13 +36,13 @@ Use an **empty test book** for these figures. A previously used book will includ
 | Partner two, then partner one | Inspect and approve the capital request. Complete posting if prompted, then refresh both windows. | Free cash ₹10,000, contributed capital ₹10,000, opening difference ₹0 and realised profit ₹0. |
 | Either writer | Record ₹100 **Other income** into that bank, with a reason, preview and confirm. | Cash ₹10,100, realised profit ₹100 and contributed capital ₹10,000. Both members can find the dated entry in **Timeline**. |
 | Both | Review one balance in **Checks**, export the shared book and compare the income entry and current totals. | A matching statement amount on the same date gives a match. The export includes the posting and its component lines. |
-| Both | Repeat the action that matters most to you, such as a loan repayment, a cash reserve or a profit split. | Note the screen, expected balance or decision, and what each person actually saw. |
+| Both | Repeat the action that matters most to you, such as a loan repayment, a bank transfer or a profit split. | Note the screen, expected balance or decision, and what each person actually saw. |
 
 ## How a change reaches the ledger
 
 1. The client chooses the current book and supplies a typed command, date, integer minor-unit amounts and relevant record IDs. Physical quantities use decimal strings. The server validates fields, role, book membership and related records. [Command contract](../../src/contracts/commands.ts) · [Parser](../../src/domain/commands/parse.ts)
 2. The API opens a database transaction with the acting user’s context. PostgreSQL row-level policies restrict the rows available to the request. The app, authentication service and background jobs have separate restricted roles. Schema changes use a direct owner connection. The local launcher removes owner credentials from the application process. [Database connections](../../src/server/db.ts) · [Role bootstrap](../../db/bootstrap/00_roles.sql)
-3. The server derives the proposed postings, valuation or other effects from ledger state. Deterministic calculations use integer amounts and exact allocation. It returns a preview and its hash for review. Local English, form and reviewed imported entries converge on this path. [Money engine](../../src/domain/money/engine.mjs) · [Command service](../../src/server/commands.ts)
+3. The server derives the proposed postings, valuation or other effects from ledger state. Deterministic calculations use integer amounts and exact allocation. It returns a preview and its hash for review. Form and reviewed imported entries converge on this path. [Money engine](../../src/domain/money/engine.mjs) · [Command service](../../src/server/commands.ts)
 4. Confirmation rechecks the preview and relevant state under the book lock. A stale preview requires review. The command ID makes a confirmed retry safe and a different payload cannot reuse that ID. A sensitive action can require approval. A vote is tied to the preview. An administrator can override an outstanding vote after the waiting period with a reason.
 5. The transaction records balanced entries, dates and sequence, linked evidence and domain facts as appropriate. Reversals preserve history. The database checks approved monetary effects and, since migration 25, quantities in entries and valuations. A move between personal and partnership books locks and commits the two sides together. [Database rules](../../db/migrations/12_rules.sql) · [Approved quantities](../../db/migrations/25_approved_quantities.sql)
 
@@ -86,7 +92,6 @@ The scheduled morning job handles reminders, expiry, account deletion work and l
 
 The web layer sets private, no-store responses for application pages and applies a content security policy. Indexing and embedding restrictions supplement the sign-in and book-level access controls. [Request policy](../../src/proxy.ts) · [Response headers](../../next.config.ts)
 
-For optional remote English interpretation, the server first masks recognised ledger names, email addresses and phone numbers in the text. The provider returns a proposed intent and supporting phrase. The server extracts fields locally and the user reviews the draft. The remote path limits input to 2,000 characters and each provider request to eight seconds. The configured attempt budgets are five per minute per user and site, 15 per user per day and 130 per site per day. The primary and fallback model names are configurable. These are application limits. Actual provider availability still needs staging verification. [Assistant endpoint](../../src/app/api/v1/books/[book]/assistant/route.ts)
 
 ### Files, spreadsheets and exports
 
@@ -100,7 +105,7 @@ The IPO revision phase used the production build, domain tests, a separate Postg
 
 | Scope | Evidence and result |
 |---|---|
-| Money engine and domain tests | `npm test` passed all 22 money-engine checks and all four TypeScript test files. They cover English parsing including 200 synthetic phrases, entry parsing and money formats, spreadsheet handling, and IPO revisions including losses and partial payments. [Domain tests](../../tests/domain/) |
+| Money engine and domain tests | `npm test` passed all 22 money-engine checks and all four TypeScript test files. They cover entry parsing and money formats, spreadsheet handling, and IPO revisions including losses and partial payments. [Domain tests](../../tests/domain/) |
 | Compiler, migration guard and web build | The local implementation was checked and built. Reproduce with `npm run check` and `npm run build`. The build produces the application served by `local:preview`. [Scripts](../../package.json) |
 | Worked financial story | PostgreSQL postings reconcile to the worked ending value of ₹1,67,100. [Worked test](../../tests/database/run-story.mjs) · [Detailed expected balances](../technical/23-worked-example.md) |
 | Database paths and comparison | 20 scenario checks passed. In the differential run, 2,640 generated operations and 480 as-of comparisons yielded zero mismatches and zero reported integrity problems. [Scenario checks](../../tests/database/paths.test.mjs) · [Comparison harness](../../tests/database/diff.test.mjs) |
@@ -151,7 +156,9 @@ The local two-partner browser scenario passed on 11 December 2026. One partner r
 
 ## Personal Home
 
-Open **Home** in the workspace navigation. **My position** has one row per currency. **My partnerships** shows each active partnership’s total value and free cash alongside your own capital. Open a card to enter that book. The selected book stays in the URL when you refresh. Your personal holdings and timeline remain below the summary.
+Open **Home** in the workspace navigation. Under **My books**, the personal ledger card shows your ledger value and free cash. Each partnership card shows your share and the total partnership value. Personal balances stay separate from the partnership totals above the cards. The selected book stays in the URL when you refresh.
+
+Open **Personal ledger** for your own accounts, investment categories and timeline. **My position** groups partnership capital, receivables and linked borrowing by currency. **Needs my attention** links to tasks across your books and includes invitations. Personal performance compares the current calendar month with all time. The month starts on the later of the first day of the month and the ledger opening date, using the ledger’s time zone.
 
 | Figure | What contributes |
 |---|---|
@@ -185,7 +192,7 @@ In the INR/JPY walkthrough, a ₹555 opening deposit, a corrected ₹625.63 valu
 
 ## Timeline
 
-Open **Home → Timeline** in the book you want to review. Select any combination of section, person, entry type, inclusive start and end dates, and record status. Choose **Apply filters**. **Older** and **Newer** retain the applied filters and move through 50 matching records at a time, newest recording first. Applying or clearing filters returns to the first page.
+Open **Home → Timeline** in the book you want to review. Select any combination of section, person, entry type, inclusive start and end dates, and record status. Choose **Apply filters**. **Older** and **Newer** retain the applied filters and move through 50 matching records at a time, newest transaction date first, with sequence descending for ties. Applying or clearing filters returns to the first page.
 
 - Dates refer to the day of the transaction or valuation. The expanded card separately identifies who recorded it and when, in the book’s time zone.
 - Person matches the recorder, a member or party on a posting, or a borrower, funder or deal participant associated through that posting. Filter options include historical sections and members so earlier entries remain findable.
@@ -210,15 +217,24 @@ Local verification passed the production build, static checks, unit tests and tw
 
 ## Partnership dashboard
 
-Open the partnership book on **Home**. Under **Purpose targets**, each active user-defined purpose shows its reserved cash across all banks in the book. Free cash and money on hold appear separately. A purpose with no postings shows zero reserved. **Setup → Add purpose** accepts an optional target in the book currency. Writers can edit it on Home or clear it by saving an empty field. Zero is a valid target. Changing a target changes only the goal. To move cash into or out of the reserve, use **Change a reserve** in Add entry.
+Open a partnership under **My books**. Below the category cards, the cash and profit amounts open filtered timeline views. **Book activity** links to open issues, pending approvals and your own drafts. It also shows the latest balance check.
+
+**Savings goals** is available in both kinds of book. Select **Add goal** here or in Setup. Each goal independently compares the same combined bank balance with its own target. Save an empty target to clear it. Zero is valid. For a positive target the progress bar stops at 100% and the amount above the target remains visible.
+
+Setting a goal leaves balances unchanged. For example, ₹15,950 in Cash & Bank meets 15.95% of a ₹1,00,000 goal. Prior reserves remain traceable and can be released. Use Note for a contribution reason.
+
+**Rearrange** stores ordered identifiers per login in the existing private preferences row (migration 35). Choose the top, up, down or bottom arrow, then **Save order**. Account order carries through to the entry forms. Chronological lists keep their date order.
+
+**Cash & Bank → Transfer funds** records the movement between accounts in one book. Select a date, source and destination, then enter the amount and a note. Review both balances before confirming. This makes no external bank instruction. The book-currency source must have unrestricted funds from the transfer date through all later recorded dates. Foreign currency accounts retain the native balance and conversion checks. Account history starts with eight rows. Select a type to see the explanation, notes, postings and any correction links. Use **Minimise** to hide the list or **Show more** to expand the page.
+
+**Where the money is** separates individual accounts from reserves and obligations. Select an account to view its records. Loan and IPO panels show balances by section. **Partner capital** lists every member’s contributions, withdrawals, profit allocations, payouts and reimbursements. **Recent activity** shows the latest five timeline entries. Select **Show full timeline** for filters and older records.
 
 **Partnership performance** compares all-time results with the current period. The current period begins on the book’s opening date or the day after its latest locked split and ends on the book’s local date. A split through today leaves the new period empty. Each current-period figure is the change in the corresponding book total since the prior day’s closing balance. This includes the change in unrealised gain from recorded valuations. Net profit on this screen combines realised profit and unrealised gain or loss. Interest and spending already contribute to realised profit. Each profit split uses the basis chosen in its own proposal.
 
 **Profit allocations to date** counts the positive amounts members have explicitly chosen to retain. A partial withdrawal choice retains the balance of that allocation. Paid out is the total of posted capital payouts after reversals and includes earlier payouts without an allocation link. A request to withdraw money is separate from a posted payment.
 
-This phase uses the existing purpose target column, book totals, member capital and split records. No database migration or external service is required. [Dashboard screen](../../src/ui/partnership-dashboard.tsx) · [Book queries](../../src/server/books.ts)
+This phase uses the existing purpose target column, book totals, member capital and split records. No database migration or external service is required. [Dashboard screen](../../src/ui/book-overview.tsx) · [Book queries](../../src/server/books.ts)
 
-Local verification passed the production build, static checks, unit tests and full two-partner browser suite. With ₹40 reserved, the mobile dashboard showed ₹60 still needed for a ₹100 target and ₹10 above a revised ₹30 target. Clearing the target preserved the reserve. A viewer could read the balance and could not edit the target. After a split through today, current-period realised profit was zero while all-time profit remained positive. A posted ₹60 payout increased the paid-out total by exactly ₹60.
 
 ## Local screen and role acceptance
 

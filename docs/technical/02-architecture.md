@@ -8,7 +8,7 @@ flowchart TB
     API["HTTP API<br/>src/app/api/v1"]
     APP["Services<br/>src/server"]
     DOM["Money engine<br/>src/domain"]
-    ADP["Adapters<br/>database, files, email, push, AI"]
+    ADP["Adapters<br/>database, files, email, push"]
     PG[("Postgres<br/>constraints, triggers, privacy")]
     UI -->|reads| APP
     UI -->|changes| API
@@ -136,7 +136,6 @@ Voting and executing are separate transactions, so a failed execution never lose
 | Checking, issues | `checking` | `checks`, `issues` | `checks`, `issues` |
 | Import | `imports` | `imports` | `imports`, `import_rows` |
 | Notifications | none | `notify` | `notifications`, `outbox`, `push_subscriptions` |
-| AI assistant | `assistant` | `ai` | `ai_sessions`, `service_usage` |
 
 ## 7. The contract between engine and server
 
@@ -220,7 +219,6 @@ No network call is ever made inside a database transaction.
 
 | Down | What users experience | Data |
 |---|---|---|
-| AI or its daily limit | "Use the form instead", with the form opened | Safe |
 | Email | In-site notifications still work. Outbox retries | Safe |
 | Push | In-site and email still work | Safe |
 | File storage | Money records work. Attachments show "unavailable" | Safe |
@@ -240,7 +238,7 @@ The installed app shows an "You're offline" screen. It stores no financial data 
 | Full redesign | `src/ui`, `src/app` | Records and formulas |
 | New section type | One row plus a small engine module | Existing sections |
 | New split method | New function and algorithm version | Locked splits |
-| Different AI, email or file provider | One adapter | Records |
+| Different email or file provider | One adapter | Records |
 | Different Postgres host | Connection strings and restore | Schema. It is standard Postgres |
 | Store app | A wrapper around the PWA and the same API | Server |
 | Automatic statement matching | New import parser creating drafts | Posting rules |

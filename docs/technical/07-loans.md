@@ -32,7 +32,7 @@ erDiagram
 7. Entry, `disbursed` event and, if switched on, an agreement, all in one transaction.
 8. Optional invitation. The loan works the same while "Not linked".
 
-The default rate from Preferences is **prefilled and visible**. The AI never applies it silently.
+The default rate from Preferences is **prefilled and visible**.
 
 ## 3. Valid combinations
 

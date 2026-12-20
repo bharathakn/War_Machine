@@ -1,14 +1,15 @@
 "use client";
+import {Rearrange,useOrder} from "./list-order";
 import {DownloadReport} from "./download-report";
 import {RecordActions,TransactionActions} from "./record-actions";
-import {useState} from "react";
-import {ArrowRightLeft,CandlestickChart,Flag,Globe,HandCoins,Landmark,Layers,Pencil,Plus,ChartLine} from "lucide-react";
-import type {BookData,NativeDisplay} from "./types";
+import {Fragment,useState} from "react";
+import {ArrowRightLeft,ChevronDown,CandlestickChart,Flag,Globe,HandCoins,Landmark,Layers,Pencil,Plus,ChartLine} from "lucide-react";
+import type {BookData} from "./types";
 import type {Holding} from "./holdings";
 import {Entry} from "./entry";
 import {SubmitForm} from "./forms";
 import {api} from "./http";
-import {useRows} from "./book-panels";
+import {useRows,TransactionDetail,transactionLabel,transactionTitle,transactionSubject,type TimelineRow} from "./book-panels";
 import {Summary,Crumbs,Modal,Forward,money,day} from "./ledger-view";
 import {NativeDetails} from "./native-currency";
 
@@ -30,7 +31,7 @@ const extra=[
  {id:"hold",name:"Money on hold",type:"hold",icon:Layers}
 ];
 type Category=typeof presets[number];
-function groupFor(row:Holding,data:BookData){
+export function groupFor(row:Holding,data:BookData){
  if(row.type==="investment"||row.type==="other"){
   const heading=data.headings.find(h=>h.id===row.heading_id);
   const label=(heading?.name??"")+" "+row.name;
@@ -46,7 +47,7 @@ function groupFor(row:Holding,data:BookData){
 function sum(rows:Holding[],key:"deposited"|"withdrawn"|"amount_minor"){
  return rows.reduce((n,r)=>n+BigInt(r[key]),0n);
 }
-function accountUrl(book:string,category:string,section?:string){
+export function accountUrl(book:string,category:string,section?:string){
  const query=new URLSearchParams({book,tab:"market",category});
  if(section)query.set("section",section);
  return "/workspace?"+query;
@@ -56,17 +57,18 @@ export function Markets({data,revision,done,category,section}:Props){
  const {book,headings}=data;
  const root="books/"+book.id;
  const page=useRows<Holding>(root+"/holdings",revision);
- const grouped=Map.groupBy(page.rows,row=>groupFor(row,data));
+ const grouped=Map.groupBy(useOrder(book.id+":sections",page.rows),row=>groupFor(row,data));
  const custom=headings.filter(h=>!presets.some(c=>c.type==="investment"&&c.name.toLowerCase()===h.name.toLowerCase())
   &&(grouped.has(h.id)||!page.rows.some(row=>row.heading_id===h.id)))
   .map(h=>({...h,type:"investment",icon:Layers}));
- const groups=[...presets,...custom,...extra.filter(g=>grouped.has(g.id))];
+ const groups=useOrder(book.id+":categories",[...presets,...custom,...extra.filter(g=>grouped.has(g.id))]);
  const current=groups.find(g=>g.id===category);
  const parent="/workspace?tab="+(book.kind==="personal"?"personal":"home")+"&book="+book.id;
  if(page.error)return <p role="alert">{page.error}</p>;
  if(!page.path)return <p role="status">Loading investments…</p>;
  if(!category)return <>
   <div className="section-bar"><h2>Investment categories</h2>
+   <Rearrange title="categories" list={book.id+":categories"} items={groups}/>
    {book.writable&&<Modal label="Add category">{close=><SubmitForm button="Save category" submit={async fields=>{
     if([...groups,...extra].some(g=>g.name.toLowerCase()===fields.name.trim().toLowerCase()))throw new Error("Choose a different category name.");
     await api(root+"/headings",fields);close();done();
@@ -95,7 +97,7 @@ export function Markets({data,revision,done,category,section}:Props){
  if(row)crumbs.push([row.name]);
  return <>
   <Crumbs items={crumbs}/>
-  <div className="book-title"><h1>{row&&<BrokerIcon name={row.name}/>}{row?.name??current.name}</h1>
+  <div className="book-title"><h1>{row&&(row.type==="bank"?<span className="symbol broker-symbol"><Landmark/></span>:<BrokerIcon name={row.name}/>)}{row?.name??current.name}</h1>
    {row?<RecordActions data={data} done={done} kind="sections" item={data.sections.find(s=>s.id===row.id)??{id:row.id,name:row.name,type:row.type}} balance={row.amount_minor} back={accountUrl(book.id,category)}/>:
     headings.filter(h=>h.id===category).map(h=><RecordActions key={h.id} data={data} done={done} kind="headings" item={h} back={parent}/>)}
    {active.length>0&&<DownloadReport book={book.id} report="accounts" sections={active.map(a=>a.id)}/>}
@@ -104,11 +106,13 @@ export function Markets({data,revision,done,category,section}:Props){
     [["Current value",money(book,value)],["Net invested",money(book,net)],["Gain",(gain>0n?"+":"")+money(book,gain)]]}/>
   {row?<Account data={data} row={row} revision={revision} done={done}/>:<>
    <div className="section-bar"><h2>{stock?"Broker accounts":current.type==="physical"?"Physical assets":"Accounts"}</h2>
+    <Rearrange title="accounts" list={book.id+":sections"} items={rows}/>
+    {book.writable&&current.type==="bank"&&<Transfer data={data} done={done}/>}
     {book.writable&&<NewAccount data={data} category={current} done={done}/>}
    </div>
    {!rows.length&&<p className="panel">No accounts in {current.name} yet.</p>}
    {rows.map(r=><a key={r.id} className="ledger-card account-row" href={accountUrl(book.id,category,r.id)}>
-    <span className="account-name"><BrokerIcon name={r.name}/>{r.name}</span>
+    <span className="account-name">{r.type==="bank"?<span className="symbol broker-symbol"><Landmark/></span>:<BrokerIcon name={r.name}/>}{r.name}</span>
     <span><small>{cash?"Money in":"Deposited"}</small>{money(book,r.deposited)}</span>
     <span><small>{cash?"Money out":"Withdrawn"}</small>{money(book,r.withdrawn)}</span>
     <span><small>{r.estimated?"Estimated value":"Current value"}</small>{money(book,r.amount_minor)}</span>
@@ -138,12 +142,24 @@ function NewAccount({data,category,done}:{data:BookData;category:Category;done:(
   <label>{category.type==="bank"?"Account holder (required for IPOs)":"Account holder (optional)"}<input name="holder" maxLength={80}/></label>
  </SubmitForm>}</Modal>;
 }
+function Transfer({data,done,source}:Pick<Props,"data"|"done">&{source?:string}){
+ return <Modal label="Transfer funds" trigger={<><ArrowRightLeft size={18}/>Transfer funds</>}>{close=>
+  data.sections.filter(s=>s.type==="bank").length<2?
+   <p>Add a second account in <a href={accountUrl(data.book.id,"cash")}>Cash &amp; Bank</a> to record a transfer.</p>:
+   <Entry locked initial="money.transfer" data={data} preset={source?{bank:source}:{}} done={()=>{close();done();}}/>}
+ </Modal>;
+}
 function Account({data,row,revision,done}:Omit<Props,"section"|"category">&{row:Holding}){
  const [action,setAction]=useState("");
  const asset=row.cost!==null;
  const decimals=data.currencies.find(c=>c.code===row.currency)!.decimals;
  const actions=asset?[["asset.deposit","Record deposit",Plus],["asset.withdraw","Record withdrawal",ArrowRightLeft],["asset.update_value","Update value",Pencil]] as const:[];
  return <>
+  <div className="actions account-tools">
+   {data.book.writable&&<a className="button primary" href={"/workspace?tab=add&book="+data.book.id+(row.type==="bank"?"&section="+row.id:"")}><Plus size={18}/>Add entry</a>}
+   {data.book.writable&&row.type==="bank"&&<Transfer data={data} done={done} source={row.id}/>}
+   <a className="button" href={"/workspace?tab=timeline&book="+data.book.id+"&section="+row.id}>Full timeline</a>
+  </div>
   {data.book.writable&&asset&&<div className="broker-actions">
    {actions.map(([key,title,Icon],i)=><button className={i===0?"primary":""} key={key} onClick={()=>setAction(action===key?"":key)} aria-expanded={action===key}><Icon/>{title}</button>)}
   </div>}
@@ -153,40 +169,61 @@ function Account({data,row,revision,done}:Omit<Props,"section"|"category">&{row:
   {action&&<Entry key={action} locked data={data} initial={action} preset={{asset:row.id}} done={done}/>}
   {data.book.writable&&(!data.book.start_date||!data.sections.some(s=>s.type==="bank"))&&<p><a href={"/workspace?tab=setup&book="+data.book.id}>Set up an opening date and bank account</a> to record movements.</p>}
   <Transactions done={done} data={data} row={row} revision={revision}/>
-  <div className="actions"><a className="button" href={"/workspace?tab=timeline&book="+data.book.id+"&section="+row.id}>Full timeline</a>
-  {data.book.writable&&<a className="button" href={"/workspace?tab=add&book="+data.book.id}>Add entry</a>}</div>
  </>;
 }
-type Movement={item:string;correctable?:boolean;editable?:boolean;id:string;seq:string;kind:string;label:string|null;amount_minor:string|null;happened_on:string;has_more:boolean;is_reversed:boolean;
- lines:(NativeDisplay&{section_id?:string;section?:string;code:string;value_delta?:string;amount_minor:string})[];native:NativeDisplay[]};
 function Transactions({data,row,revision,done}:{done:()=>void;data:BookData;row:Holding;revision:number}){
  const [kind,setKind]=useState(""),[pages,setPages]=useState<string[]>([]);
  const params=new URLSearchParams({section:row.id});
  if(kind)params.set("kind",kind);
  if(pages.length)params.set("before",pages.at(-1)!);
- const page=useRows<Movement>("books/"+data.book.id+"/timeline?"+params,revision);
+ const [collapsed,collapse]=useState(false),[all,showAll]=useState(false);
+ const [expanded,expand]=useState<string[]>([]);
+ const options=useRows<{category:string;id:string;name:string}>("books/"+data.book.id+"/timeline-options",revision);
+ const page=useRows<TimelineRow>("books/"+data.book.id+"/timeline?"+params,revision);
+ const limit=8;
+ function navigate(next:string[]){setPages(next);expand([]);showAll(false);}
+ const rows=all?page.rows:page.rows.slice(0,limit);
  return <section className="panel movements">
   <div className="section-bar"><h2>Transaction history</h2>
-   <select aria-label="Transaction type" value={kind} onChange={e=>{setKind(e.target.value);setPages([]);}}>
-    <option value="">All types</option>{row.cost!==null&&<><option value="asset_deposit">Deposit</option><option value="asset_withdrawal">Withdrawal</option><option value="value_update">Valuation</option></>}
-    <option value="opening_balance">Opening balance</option><option value="reversal">Reversal</option>
-   </select></div>
+   <div className="actions">
+    {!collapsed&&<select aria-label="Transaction type" value={kind} onChange={e=>{setKind(e.target.value);navigate([]);}}>
+     <option value="">All types</option>{options.rows.filter(o=>o.category==="kind").map(o=>
+      <option key={o.id} value={o.id}>{transactionLabel(o.id,o.name)}</option>)}
+    </select>}
+    {!collapsed&&page.rows.length>limit&&all&&<button onClick={()=>showAll(false)}>First {limit} only</button>}
+    <button aria-expanded={!collapsed} onClick={()=>collapse(!collapsed)}>{collapsed?"Show history":"Minimise"}</button>
+   </div>
+  </div>
+  {!collapsed&&<>
   <div className="table-scroll"><table><thead><tr>{["Date","Type","From","To","Amount"].map(title=><th key={title}>{title}</th>)}</tr></thead>
-  <tbody>{page.rows.map(r=>{
+  <tbody>{rows.map(r=>{
    const lines=r.lines.filter(l=>l.section_id===row.id&&["cash","asset_cost","on_hold"].includes(l.code));
-   const other=r.lines.find(l=>l.section_id&&l.section_id!==row.id)?.section??"—";
+   const subject=transactionSubject(r);
+   const other=r.lines.find(l=>l.section_id&&l.section_id!==row.id)?.section??subject;
    const delta=lines.reduce((total,l)=>total+BigInt(l.value_delta??l.amount_minor),0n);
    const line=delta!==0n;
    const internal=!line&&lines.some(l=>l.code==="cash");
    const incoming=delta>0n;
-   const type=({asset_deposit:"Deposit",asset_withdrawal:"Withdrawal",value_update:"Valuation"} as Record<string,string>)[r.kind]??r.label??r.kind;
-   return <tr key={r.id}><td>{day(r.happened_on)}</td><td><span>{type}{r.is_reversed?" · Superseded":""}</span><TransactionActions data={data} done={done} row={r}/></td>
-    <td>{incoming?other:line?row.name:"—"}</td><td>{incoming?row.name:other}</td>
+   const open=expanded.includes(r.id);
+   return <Fragment key={r.id}><tr><td>{day(r.happened_on)}</td><td>
+    <button className="transaction-toggle" aria-expanded={open} onClick={()=>expand(open?expanded.filter(id=>id!==r.id):[...expanded,r.id])}>
+     <ChevronDown size={16}/><span>{transactionTitle(r)}{r.is_reversed?" · Superseded":""}</span>
+    </button>
+    {r.note&&<small className="transaction-note">{r.note}</small>}
+    <TransactionActions data={data} done={done} row={r}/></td>
+    <td className={incoming&&!other||!line?"no-party":""}>{incoming?other||"—":line?row.name:"—"}</td>
+    <td className={!incoming&&(!line||!other)?"no-party":""}>{incoming?row.name:line?other||"—":"—"}</td>
     <td className={line?incoming?"positive":"negative":""}>{line?incoming?"+":"−":""}{internal?money(data.book,0n):line?money(data.book,incoming?delta:-delta):r.amount_minor===null?"Voided":money(data.book,r.amount_minor)}
-     {r.native.map((l,i)=><NativeDetails key={i} data={data} line={l}/>)}</td></tr>;
+     {r.native.map((l,i)=><NativeDetails key={i} data={data} line={l}/>)}</td></tr>
+    {open&&<tr className="detail-row"><td colSpan={5}><TransactionDetail data={data} row={r}/></td></tr>}
+   </Fragment>;
   })}</tbody></table></div>
   {page.error?<p role="alert">{page.error}</p>:!page.rows.length&&<p>{page.path?"No matching records.":"Loading transactions…"}</p>}
-  {pages.length>0&&<button onClick={()=>setPages(pages.slice(0,-1))}>Newer</button>}
-  {page.rows[0]?.has_more&&<button onClick={()=>setPages([...pages,page.rows.at(-1)!.seq])}>Older</button>}
+  <div className="actions history-controls">
+   {pages.length>0&&<button onClick={()=>navigate(pages.slice(0,-1))}>Newer</button>}
+   {page.rows.length>limit&&<button onClick={()=>showAll(!all)}>{all?"Show fewer":"Show "+(page.rows.length-limit)+" more"}</button>}
+   {all&&page.rows[0]?.has_more&&<button onClick={()=>navigate([...pages,page.rows.at(-1)!.seq])}>Older</button>}
+  </div>
+  </>}
  </section>;
 }

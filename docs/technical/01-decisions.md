@@ -32,7 +32,7 @@ Three kinds of decision are recorded here:
 - **Rejected:** separate frontend and backend, and microservices. Both add failure points and free-tier usage with no benefit at this size.
 
 ### D-03 A versioned HTTP API for every change
-- **Why:** the website, a future wrapped app and the AI all use one door.
+- **Why:** the website and a future wrapped app use one door.
 - **Rejected:** Next.js Server Actions, because only the website could use them.
 
 ### D-04 Plain SQL migrations with Kysely for typed queries
@@ -72,12 +72,6 @@ Three kinds of decision are recorded here:
 ### D-14 Email through a dedicated Gmail account
 - **Why:** the free email APIs need a domain we own, or replace a Gmail sender address. A domain costs money.
 - **Cost of the choice:** 500 emails a day and weaker deliverability. The sender sits behind an adapter so it can be replaced.
-
-### D-15 AI on Groq, behind an adapter
-- **Why:** free, strict JSON schemas, and a contract that forbids training on inputs.
-- **Rejected, Gemini free tier:** its terms allow human review and product improvement using submitted content, and say not to submit personal or confidential information.
-- **Rejected, Claude API:** it has no free tier, which breaks Golden Rule 12. The adapter allows it later if the rule changes.
-- **Limit:** the AI never calculates and never writes. It only proposes fields.
 
 ### D-16 Web push and an installable website
 - **Why:** free on Android and iPhone. On iPhone it works only after "Add to Home Screen" (iOS 16.4 or later).
@@ -121,7 +115,6 @@ Three kinds of decision are recorded here:
 | C16 | §5.3, §5.4 | "Profiles visible to Everyone" becomes one switch, "Public profile", which controls name search. It is off by default. |
 | C17 | §11.4 | A purpose can never go below zero in an account. The preview offers to take the rest from free cash. |
 | C18 | §22 | Free scheduling makes reminders daily, and they may arrive up to 59 minutes late. |
-| C19 | §23 | AI text is processed in the United States. Each user consents first, and known names are replaced before sending. |
 | C20 | §5.1 | Without an owned domain, Google's sign-in screen may show the website address instead of "War Machine". |
 | C21 | §5.2 | Users confirm they are 18 or over. |
 | C22 | §24 | GitHub Free can't lock branches or protect release secrets on private repositories. The release workflow runs every check itself, and only the owner has write access. |

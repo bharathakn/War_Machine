@@ -15,10 +15,10 @@ export function day(date:string){
 export function initials(name:string){
  return name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase();
 }
-export function Summary({items,privateValues=false}:{items:[string,string][];privateValues?:boolean}){
+export function Summary({items,privateValues=false}:{items:[string,string,string?][];privateValues?:boolean}){
  return <section className={"summary-band metrics-"+items.length}>
   <span className="wallet" aria-hidden="true"/>
-  {items.map(([label,value])=><div key={label}><span>{label}</span><strong style={{"--length":value.length} as React.CSSProperties}>{privateValues?<span className="masked" role="img" aria-label="Hidden">••••••</span>:value}</strong></div>)}
+  {items.map(([label,value,href])=><div key={label}><span>{label}</span><strong style={{"--length":value.length} as React.CSSProperties}>{privateValues?<span className="masked" role="img" aria-label="Hidden">••••••</span>:href?<a href={href}>{value}</a>:value}</strong></div>)}
  </section>;
 }
 export function Crumbs({items}:{items:[string,string?][]}){

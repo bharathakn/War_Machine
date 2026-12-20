@@ -1,4 +1,5 @@
 "use client";
+import {Rearrange,useOrder} from "./list-order";
 import {RecordActions} from "./record-actions";
 import {TimelineLink} from "./timeline-link";
 import {api} from "./http";
@@ -41,11 +42,14 @@ function HoldingRow({row:r,data,done}:{row:Holding;data:BookData;done:()=>void})
 
 export function Holdings({data,revision,done}:{data:BookData;revision:number;done:()=>void}){
  const path="books/"+data.book.id;
- const {rows,error}=useRows<Holding>(path+"/holdings",revision);
+ const {rows:source,error}=useRows<Holding>(path+"/holdings",revision);
+ const rows=useOrder(data.book.id+":sections",source);
  const groups=[...data.headings,{id:"",name:"Ungrouped"}];
  return <>
   {data.book.writable&&<section className="panel"><details><summary>Add heading</summary><SubmitForm button="Create heading" after={done} submit={d=>api(path+"/headings",d)}><label>Heading name<input name="name" maxLength={60} required/></label></SubmitForm></details>
    <details><summary>Add section</summary><SectionForm data={data} done={done}/></details></section>}
+  <div className="actions"><Rearrange title="headings" list={data.book.id+":headings"} items={data.headings}/>
+   <Rearrange title="accounts" list={data.book.id+":sections"} items={rows}/></div>
   {error&&<p role="alert">{error}</p>}
   {groups.map(h=>{
    const members=rows.filter(r=>(r.heading_id??"")===h.id);

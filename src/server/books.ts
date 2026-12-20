@@ -58,9 +58,9 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
    from app.purposes p left join (select purpose_id,sum(balance) reserved from app.balances($1)
     where account='cash' and purpose_id is not null group by purpose_id) b on b.purpose_id=p.id
    where p.book_id=$1 and p.kind='user' and p.archived_at is null order by p.name,p.id`);
-  const performance=b.kind==="partnership"?(await rows(`with period as (
+  const [performance]=await rows(`with period as (
    select max(to_on) last_split,app.book_today($1) today from app.profit_splits where book_id=$1 and status='locked')
-   select coalesce(last_split+1,$2::date)::text start,today::text through,
+   select period_start::text start,today::text through,
     before.realised,before.unrealised,before.interest,before.spent,
     (select count(*)::int from app.issues where book_id=$1 and status='open') open_issues,
     (select count(*)::int from app.approvals where book_id=$1 and status='pending') pending_approvals,
@@ -69,7 +69,10 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
     (select count(*)::int from app.loans where book_id=$1 and archived_at is null) loan_count,
     (select coalesce(sum(balance),0) from app.balances($1) where account='loan_writeoff') written_off,
     (select coalesce(sum(paid_out),0) from app.member_capital($1)) paid_out
-   from period cross join lateral app.book_totals($1,coalesce(last_split,$2::date-1,today)) before`,[book,b.start_date]))[0]:null;
+   from period cross join lateral (
+    select case when $2::date is null then null when $3::boolean then greatest($2::date,date_trunc('month',today)::date)
+     else coalesce(last_split+1,$2::date) end as period_start
+   ) d cross join lateral app.book_totals($1,coalesce(period_start-1,today)) before`,[book,b.start_date,b.kind==="personal"]);
   const schedules=await scheduledLoans(db,false,book);
   const byLoan=new Map(schedules.map(l=>[l.id,l.state]));
   if(performance)performance.overdue=schedules.filter(l=>l.state.overdue).length;
@@ -252,17 +255,23 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
  }
  if(path.length===3&&["deal-rounds","deal-accounts"].includes(path[0])&&["archive","restore"].includes(path[2])){
   const item=id.parse(path[1]),archive=path[2]==="archive";
-  const [permission]=await rows("select app.can_manage_ipo($1,$2,$3) as allowed",[book,item,path[0]==="deal-rounds"?"round":"account"]);
-  if(!permission.allowed)throw new HttpError(403,"CREATOR_OR_ADMIN_REQUIRED");
   if(path[0]==="deal-rounds"){
+   const [permission]=await rows("select app.can_manage_ipo($1,$2,'round') as allowed",[book,item]);
+   if(!permission.allowed)throw new HttpError(403,"CREATOR_OR_ADMIN_REQUIRED");
    const p=z.strictObject({deal:id,events:z.number().int().nonnegative()}).parse(body);
    await db.query("select app.set_ipo_archive($1,$2,$3,$4,$5)",[book,p.deal,item,archive,p.events]);
   }else{
    const p=z.strictObject({deal:id}).parse(body);
-   const [changed]=await rows(`update app.deal_accounts a set archived_at=case when $4 then now() end
-     from app.deals d where a.book_id=$1 and a.deal_id=$2 and a.id=$3 and (a.archived_at is null)=$4
-     and d.id=a.deal_id and d.status='active' and d.mirror_of_side is null returning a.id`,[book,p.deal,item,archive]);
-   if(!changed)throw new HttpError(409,"ACCOUNT_UNAVAILABLE");
+   const [mapping]=await rows(`select coalesce(a.shared_from,a.id) as source,
+      app.can_manage_ipo($1,coalesce(a.shared_from,a.id),'account') as allowed
+     from app.deal_accounts a join app.deals d on d.id=a.deal_id
+     where a.book_id=$1 and a.deal_id=$2 and a.id=$3 and (a.archived_at is null)=$4
+       and d.status='active' and d.mirror_of_side is null`,[book,p.deal,item,archive]);
+   if(!mapping)throw new HttpError(409,"ACCOUNT_UNAVAILABLE");
+   if(!mapping.allowed)throw new HttpError(403,"CREATOR_OR_ADMIN_REQUIRED");
+   await db.query(`update app.deal_accounts set archived_at=case when $3 then now() end
+     where book_id=$1 and coalesce(shared_from,id)=$2 and (archived_at is null)=$3`,[book,mapping.source,archive]);
+   if(!archive)await db.query("select app.share_ipo_accounts($1)",[book]);
   }
   return {saved:true};
  }

@@ -4,9 +4,9 @@
 
 | | |
 |---|---|
-| **Document** | Final Product Plan (Version 6) |
-| **Date** | 22 November 2026 |
-| **Status** | Planning complete. Nothing has been built yet. |
+| **Document** | Final Product Plan (Version 7) |
+| **Date** | 20 December 2026 |
+| **Status** | Local implementation and testing. |
 | **Scope** | What the website does, how it behaves, how it looks, and the rules it must follow. Technology choices are covered separately in the [Technical Plan](docs/technical/README.md). |
 | **Earlier versions** | `archive/` folder (Version 1 with review comments, Versions 4 and 5, and the change pages for Versions 3 and 4) |
 
@@ -46,9 +46,6 @@
 21. Checking Against Reality and the Issues List
 22. Notifications and Reminders
 
-**Part F — The AI Assistant**
-23. The AI Assistant
-
 **Part G — Safety, Privacy and Cost**
 24. Keeping User Data Safe Through Every Update
 25. Privacy and Operator Access
@@ -80,7 +77,7 @@
 - **Built for groups.** A partnership can have any number of members, with admin, member and viewer roles. Borrowers and outside co-investors can be invited to see only the part that concerns them.
 - **Flexible loans.** Four repayment styles, any interest format, payments reported by borrowers, digital agreements, and UPI/QR payment details.
 - **Fair profit splitting.** Profits are split on any day the group chooses, using one of five clearly explained methods, with every member's approval.
-- **Easy recording.** Simple forms plus an AI assistant that turns a sentence into a draft. Nothing is saved until a person confirms.
+- **Easy recording.** Forms with optional notes and a preview. Nothing is saved until a person confirms.
 - **Safe and honest.** User data survives every website update. The privacy policy tells users the truth about who can access their data.
 - **Free to run.** Only free services are used.
 
@@ -111,7 +108,7 @@ One trusted record where every contribution, transfer, investment, loan, repayme
 ### 3.2 Goals
 1. Answer instantly: who contributed what, where every rupee is, what is free to use, what is owed, what was spent, and what the real profit is.
 2. Work for any person or group, with any kind of investment.
-3. Make recording effortless (forms and AI assistant).
+3. Make recording effortless with forms.
 4. Keep shared and personal money clearly apart.
 5. Let borrowers and partners see their part, and prove it (agreements, acknowledgements).
 6. Never lose or damage user data.
@@ -132,7 +129,7 @@ One trusted record where every contribution, transfer, investment, loan, repayme
 
 ## 4. Golden Rules
 
-These apply to every feature, screen, update and AI response. Nothing in the platform may break them.
+These apply to every feature, screen and update. Nothing in the platform may break them.
 
 | # | Rule | Meaning |
 |---|---|---|
@@ -223,8 +220,7 @@ One person can hold different roles in different places.
 |---|:-:|:-:|:-:|
 | See everything in the partnership | ✓ | ✓ | ✓ |
 | Record entries, give loans, update values | ✓ | ✓ | — |
-| Create sections, headings, purposes | ✓ | ✓ | — |
-| Use the AI assistant | ✓ | ✓ | — |
+| Create sections, headings, savings goals | ✓ | ✓ | — |
 | Invite borrowers and co-investors | ✓ | ✓ | — |
 | Propose corrections | ✓ | ✓ | — |
 | Approve "all members" actions | ✓ | ✓ | — |
@@ -257,7 +253,7 @@ One person can hold different roles in different places.
    - invite members and choose roles
    - create headings and sections
    - add the accounts that hold partnership money
-   - set purposes and targets (optional)
+   - set savings goals (optional)
    - choose a start date and enter starting balances
 3. Anything left unfinished appears in the issues list.
 
@@ -303,7 +299,6 @@ Front page (intro + Sign up / Sign in)
         │       ├── Profit splits
         │       ├── Timeline (all entries)
         │       ├── Issues & drafts
-        │       ├── AI assistant
         │       └── Settings (admin)
         ├── Add (+) — quick actions
         ├── Loans
@@ -328,7 +323,7 @@ A fixed **bottom tab bar**:
 |---|---|
 | **Home** | My Home |
 | **Partnerships** | List of partnerships → workspace |
-| **Add (+)** | Quick actions: add money, move money, give loan, record payment, record charge, update a value, ask the AI assistant |
+| **Add (+)** | Quick actions: add money, move money, give loan, record payment, record charge, update a value |
 | **Loans** | Loans given and taken |
 | **Me** | Profile |
 
@@ -345,7 +340,7 @@ The **top bar** shows the War Machine logo, the notification bell and the profil
 
 **Partnership Dashboard**
 - **Summary:** total value with "last checked" status; each member's contributions, capital and share; free cash; open issues and drafts
-- **Purposes:** reserved amounts vs targets, free cash, money on hold
+- **Savings goals** track total Cash & Bank. Free cash and money on hold are shown separately.
 - **Performance:** realised profit, unrealised gain/loss, interest, spending, net profit (current period and all time); reinvested vs paid out
 - **Loans:** total lent, principal outstanding, interest received, overdue, written off; linked or not
 - **Joint deals:** money, results, profit, settlement status
@@ -434,21 +429,21 @@ Personal (not in P1): each partner's own crypto app, e.g., "Crypto — Exchange 
 | ₹10,000 moved to Broker 3 | Bank 1 **−₹10,000** · Broker 3 deposits **+₹10,000** · no profit |
 
 ### 11.2 How it is stored
-- Each entry is **one row** with: unique ID, date it happened, time entered, who entered it, amount, from, to, entry type, purpose, reference number, notes, attachments, status (draft, confirmed, archived) and verification label.
+- Each entry is **one row** with: unique ID, date it happened, time entered, who entered it, amount, from, to, entry type, reference number, notes, attachments, status (draft, confirmed, archived) and verification label.
 - **Balances are never typed in.** They are always calculated from entries, so everyone sees the same number.
 - Related entries are linked (a loan and its payments; a deposit and its charge).
 
 ### 11.3 What users see
 - **Plain language only.** No "debit" or "credit".
-- **Forms or chat** to record things.
+- **Forms** to record things.
 - **Timeline cards**, e.g., "₹5,000 moved from Bank 1 to Loan — Borrower D · 3 Nov · by Partner A".
 - **Tappable totals.** Every total opens the entries behind it.
 
-### 11.4 Real accounts vs. purposes
+### 11.4 Accounts and savings goals
 - A **real account** is where money sits (Bank 1, Broker 1, silver).
-- A **purpose** is a label on money in a real account ("IPO reserve", "free to use").
-- A purpose can never go below zero.
-- Changing a purpose is not income. The dashboard shows targets and shortfalls, e.g., *"IPO reserve — target ₹15,000, now ₹6,000 (₹9,000 lent to Borrower D on 3 Nov)."*
+- Each **savings goal** compares the combined Cash & Bank balance with a target. The same balance counts toward each goal. No reservation is needed.
+- Enter a free-text note to explain contributions and other transactions. Transfers within the book leave the combined balance unchanged.
+- Users can rearrange lists for their own login. Transaction history sorts by date, newest first, with the last recorded item first on tied dates.
 
 ### 11.5 Categories always kept apart
 Bank balances · Free cash · Reserved for a purpose · Lent out · Invested · On hold · Owed to us · Owed by us · Spent.
@@ -497,7 +492,7 @@ Loans are **flexible**, because real borrowers rarely pay exactly as agreed.
 | Borrower | Linked user or just a name |
 | Lender | A partnership, or the lender personally |
 | Funders | For co-funded loans: each funder's share of the principal and the interest split (e.g., 60:40) |
-| Amount, date, source | Which account and purpose the money came from |
+| Amount, date, source | Which account the money came from |
 | Interest | **% per month**, **% per year**, **fixed amount** (total or per month), or **none**. A default rate is pre-filled from Preferences and can be changed. |
 | Repayment style | See 14.2 |
 | Due date | Optional |
@@ -520,7 +515,6 @@ Schedules are a **guide only**. What gets recorded is always what actually happe
 - Each payment is marked **interest**, **principal**, or **both** (with amounts).
 - Partial or lower payments are allowed. The actual amount is recorded.
 - **Borrowers can report a payment** with a screenshot. It counts only after the **lender confirms**. If the lender disagrees, it goes to the issues list.
-- The AI assistant always asks how a payment splits if it isn't clear.
 
 ### 14.4 Closing a loan
 - A final settlement of principal and interest closes the loan.
@@ -740,32 +734,6 @@ Each person chooses which events go to which channel. No WhatsApp/SMS (costs mon
 
 ---
 
-# Part F — The AI Assistant
-
-## 23. The AI Assistant
-
-### 23.1 How it works
-1. A member types, e.g., *"Move ₹5,000 from the IPO reserve to a loan for Borrower D."*
-2. The assistant works out the type of entry.
-3. It asks for anything missing: account, interest, due date, repayment style, agreement on/off.
-4. It shows a **draft** in plain words: both sides, accounts, purposes, and new balances.
-5. The member confirms, edits or cancels.
-6. Only then is the entry saved, with the original message kept as a note.
-
-### 23.2 Rules
-- **English only.**
-- Never saves without confirmation; never guesses amounts, accounts, dates, people or interest/principal splits.
-- Uses existing sections and accounts and asks before creating new ones.
-- Follows the approval rules in Section 18.
-- Answers questions from recorded data only (*"How much does Borrower D owe?"*) and says when data is incomplete.
-- Asks for each user's consent first, because messages are processed by an outside AI service in the United States. Known names are replaced before sending.
-- Runs on a **free AI service** with a **daily message limit per user**. The remaining messages are shown; when the limit is reached, the assistant points to the forms.
-
-### 23.3 Forms always work
-Everything the assistant does can be done with a normal form. This means the money rules can be built and tested before the assistant exists, and the assistant can be replaced without touching any record.
-
----
-
 # Part G — Safety, Privacy and Cost
 
 ## 24. Keeping User Data Safe Through Every Update
@@ -810,21 +778,20 @@ The whole platform runs on **free services**. What this means in practice:
 | Phone numbers | Collected, never verified. |
 | Email | Verification links, notifications and agreement codes via a free email service. |
 | Push notifications | Browser push (free). |
-| AI assistant | Free AI service with a daily per-user limit. |
 | Photos | Shrunk automatically to save free storage. |
 | Website hosting | Vercel free plan. |
 | Database and files | Neon free plan. |
 | Backups | Encrypted, on GitHub's free plan. |
 | Phone app | Installable website. No store fees. |
 
-**Caution for the Technical Plan:** free services have limits on storage, emails per day, AI messages and traffic. The Technical Plan must choose services whose free limits fit the expected use, **will not delete data when a limit is reached**, and can be moved away from later without losing data.
+**Caution for the Technical Plan:** free services have limits on storage, emails per day and traffic. The Technical Plan must choose services whose free limits fit the expected use, **will not delete data when a limit is reached**, and can be moved away from later without losing data.
 
 ---
 
 ## 27. Built for Long-Term Change
 
 1. **Money rules live in one place**, separate from screens. A redesign can never change a number.
-2. **The AI only prepares drafts**; the same rules check and save every entry.
+2. **Review each draft** before confirming the entry.
 3. **Clear, well-named data structure**, understandable and exportable for years.
 4. **Automated tests for the money rules** (e.g., *"₹500 interest on a ₹5,000 loan records ₹500 income, not ₹5,500"*). Every update must pass them.
 5. **New section types, split methods and features** can be added without changing existing data.
@@ -839,10 +806,9 @@ The whole platform runs on **free services**. What this means in practice:
 
 | Phase | Contents | Done when |
 |---|---|---|
-| **1 — Foundation** | Intro page · sign-up/sign-in · first-time details · profile (photo, privacy, payment details, security, preferences, trust info) · finding people · account deletion · partnerships, invitations, roles · notifications · sections of every type · two-sided recording, purposes, targets · spending, money on hold, out-of-pocket costs · contributions and withdrawals · forms, timeline, audit trail, archive · approvals and corrections · cash-note design system and bottom tab bar · data-safety setup (separate data, backups, safe storage changes, test copy) | Every example in this plan can be recorded by hand and all totals balance. |
+| **1 — Foundation** | Intro page · sign-up/sign-in · first-time details · profile (photo, privacy, payment details, security, preferences, trust info) · finding people · account deletion · partnerships, invitations, roles · notifications · sections of every type · two-sided recording, savings goals · spending, money on hold, out-of-pocket costs · contributions and withdrawals · forms, timeline, audit trail, archive · approvals and corrections · cash-note design system and bottom tab bar · data-safety setup (separate data, backups, safe storage changes, test copy) | Every example in this plan can be recorded by hand and all totals balance. |
 | **2 — Loans and Joint Deals** | All loan features (styles, interest formats, flat/reducing EMI, payments, closing, overdue, default, co-funding, UPI/QR, borrower-reported payments, reminders) · joint deals (sides, flexible accounts, money held for others, per-IPO settlement) | A full loan and a full IPO round can be recorded start to finish. |
 | **3 — Dashboards and Setup Tools** | My Home, partnership dashboard, Holdings tab, borrower tabs · guided setup, starting balances, spreadsheet import, verification labels · checking against statements, issues list · Profit Split wizard | The original two partners can stop using spreadsheets. |
-| **4 — AI Assistant** | Chat recording with questions, drafts and confirmation · answering questions · daily limits | Common entries can be recorded by chat without corrections. |
 | **5 — Agreements and Borrower Features** | Digital agreements with email-code acceptance · borrower acknowledgements and balance confirmations · moving personal sections into partnerships | A borrower can accept an agreement and confirm payments in the app. |
 | **6 — Public Launch and App** | Public sign-up · privacy policy and terms · installable app (PWA) · automatic value updates and statement imports | Strangers can sign up and use War Machine without help. |
 
@@ -863,12 +829,11 @@ Done by **users**, not builders:
 2. **Partnership.** Partner A creates **P1** and invites `@partner_b` as a member. Partner B accepts.
 3. **Setup.**
    - Headings and sections: *Stocks* (Indian Stocks — Broker 1, US Stocks — Broker 3), *Lending* (Loans), *IPOs* (IPO Deal with Group X), *Physical* (Silver), *Cash* (Bank 1, Bank 2).
-   - Purpose "IPO reserve" with a target of ₹15,000.
+   - Savings goal "IPO funds" with a target of ₹15,000.
    - Start date 1 Dec. Starting balances entered; contributions marked Estimated until both approve.
 4. **Contribution.** Partner A adds ₹10,000 to Bank 1 → Partner A's contribution +₹10,000.
-5. **Loan from the reserve.** Partner B tells the AI: *"Lend ₹9,000 from the IPO reserve to Borrower D at 2% per month, monthly interest, principal in 6 months."*
-   - The AI asks which bank account and whether to send an agreement.
-   - The draft shows: Bank 1 −₹9,000, Borrower D owes +₹9,000, IPO reserve now ₹6,000 of ₹15,000.
+5. **Loan.** Partner B selects Bank 1 and enters ₹9,000 for Borrower D at 2% monthly interest, with principal due in six months.
+   - The draft shows: Bank 1 −₹9,000, Borrower D owes +₹9,000, the savings goal reflects the updated bank balance.
    - Partner B confirms. Borrower D gets an invite, accepts the agreement with an email code, and sees the loan tab with Partner B's UPI ID.
 6. **Interest.** Borrower D reports *"Paid ₹180 interest"* with a screenshot. Partner B confirms → interest income +₹180.
 7. **Value update.** Partner A updates US Stocks — Broker 3 to ₹27,500 (deposited ₹25,000) → unrealised profit ₹2,500.
@@ -922,7 +887,6 @@ Every step appears on the timeline, every total can be traced, and both partners
 | 29 | Finding people | Username, exact phone/email, name (public profiles only), link/QR. |
 | 30 | Notifications | In-website, email, phone push. |
 | 31 | Account deletion | Personal data removed; shared records stay; the last admin can't leave without handing over. |
-| 32 | AI assistant | English only; free service with a daily limit; forms always available. |
 | 33 | Design | Name "War Machine"; bold cash-note style; follows phone light/dark; bottom tab bar; intro page. |
 | 34 | Data safety | Eight safeguards (Section 24). |
 | 35 | Operator access | Server-side only, logged, disclosed truthfully. |
@@ -948,7 +912,7 @@ Every step appears on the timeline, every total can be traced, and both partners
 | **Contribution / Withdrawal** | Money a member puts in / takes out. |
 | **Capital balance** | Contributions − withdrawals ± allocated profit/loss. |
 | **Real account** | Where money actually sits. |
-| **Purpose** | A label on money in a real account (e.g., "IPO reserve"). |
+| **Savings goal** | A target tracked against the combined bank balance. |
 | **Transfer** | Moving money between accounts, sections or purposes. Never income. |
 | **Principal / Interest** | Amount lent / extra paid for borrowing. |
 | **Realised / Unrealised** | Profit taken out / profit still in an investment. |
@@ -976,6 +940,7 @@ Every step appears on the timeline, every total can be traced, and both partners
 | 4 | 22 Nov 2026 | Profiles and privacy; finding people; zero-cost rule; design decisions. |
 | 5 | 22 Nov 2026 | Final consolidated plan. Restructured into one report. Added: non-goals, permission table, website map, non-response rule, corrections rule, units valuation rule, last-admin rule, worked example, decision register. |
 | **6** | **22 Nov 2026** | **Updates from technical planning.** Four owner decisions (39–42). Fixed the units profit formula and the approval in the worked example. Closed gaps: invite confirmation, double counting on import, starting difference, withdrawal profit, operator-log wording. Details in `docs/technical/01-decisions.md`. |
+| **7** | **20 Dec 2026** | Account transfers, automatic savings goals, notes, transaction details and personal display order. Removed the previous chat plan. |
 
 ---
 

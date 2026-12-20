@@ -24,15 +24,15 @@ The baseline review covered 54 existing project Markdown files. These comprise t
 
 ## A tour of the current website
 
-The Dashboard lists every partnership you can open. Follow the breadcrumbs to go back. The current-book selector and workspace navigation sit below the records. The profile menu opens personal settings. [Workspace navigation](../../src/ui/workspace.tsx)
+Under **My books**, the Dashboard lists your personal ledger alongside every partnership you can open. Follow the breadcrumbs to go back. The current-book selector and workspace navigation sit below the records. The profile menu opens personal settings. [Workspace navigation](../../src/ui/workspace.tsx)
 
 | Screen | What you can do today |
 |---|---|
 | Sign-in and invitation | Verify an email, sign in, reset a password, complete a profile and claim an invitation. Registering an account and becoming a partnership member are separate steps. |
 | Home | See book value, free cash, realised profit and unrealised gain. Inspect holdings, reserve balances, money held for others, outstanding lending, blocked IPO funds, receivables, payables and partner capital. |
 | Partnerships | Create or select a partnership. Use its membership controls to invite the other verified address and manage roles. Both partners can access the shared book subject to their roles. |
-| Setup | Choose the opening date and set up sections, purposes, people and accounts. Access spreadsheet review and the eligible personal-to-partnership move workflow here. Enter opening amounts through the entry forms. |
-| Add entry | Choose a transaction or start an English draft. Enter the date and amounts, inspect the preview, then confirm or request approval. |
+| Setup | Choose the opening date and set up sections, savings goals, people and accounts. Access spreadsheet review and the eligible personal-to-partnership move workflow here. Enter opening amounts through the entry forms. |
+| Add entry | Choose a transaction and describe it in Note. Enter the date and amounts, inspect the preview, then confirm or request approval. |
 | Loans | Work with loans in the current book. A linked borrower or co-funder also has a limited view of their own arrangement. |
 | IPOs | Create a partner card, open it to see its IPO deals, and expand a deal to record activity or inspect outcomes. |
 | Timeline | Filter by section, person, type, date range and record status. Expand a record to see signed postings, notes, evidence and correction history. Writers can acknowledge, dispute or propose a correction. |
@@ -47,7 +47,7 @@ The Dashboard lists every partnership you can open. Follow the breadcrumbs to go
 
 Start on the first day after the last agreed profit settlement. Enter the opening cash, holds, investment cost and current value, outstanding loan principal, payables and each partner’s net contributed capital. Mark opening figures as verified or estimated. Prior profit withdrawn and then paid back in belongs in capital once. The opening difference stays visible for review and any classification needs a reason. An unexplained difference blocks a profit split. [Opening and money rules](../technical/06-money-ledger.md) · [Entry definitions](../../src/contracts/commands.ts)
 
-Transfers move money between accounts. Purpose changes reserve or release cash inside an account. Holds can be placed, released or forfeited. Each partner can contribute, withdraw capital, receive a profit payout, record a personally funded expense, receive reimbursement or turn a reimbursement into contributed capital. These choices affect different balances. For example, a reimbursable expense leaves the partnership owing the partner until it pays or converts that debt. [Posting logic](../../src/domain/commands/recipes.ts)
+Open **Cash & Bank → Transfer funds** to record an account transfer. You can swap the source and destination before previewing. Each savings goal follows the combined balance automatically. Holds can be placed, released or forfeited. Each partner can contribute, withdraw capital, receive a profit payout, record a personally funded expense, receive reimbursement or turn a reimbursement into contributed capital. These choices affect different balances. For example, a reimbursable expense leaves the partnership owing the partner until it pays or converts that debt. [Posting logic](../../src/domain/commands/recipes.ts)
 
 Investment deposits and withdrawals record cost separately from market value. A valuation is a dated observation. A sale or withdrawal can realise a gain or loss. Physical holdings also have a unit, an optional custodian and quantities up to eight decimal places. A withdrawal above the available units is rejected. Reversing the withdrawal restores those units. [Physical quantity handling](../../src/server/physical.ts) · [Browser and API cases](../../tests/e2e/workspace.mjs)
 
@@ -90,8 +90,8 @@ The main dashboard has **Download Excel reports** for each book, including profi
 1. Open the book and select **IPOs**. The dashboard lists partnerships, with the number of IPO deals and the book’s profit share on each card.
 2. Select **Create partnership** and enter a partner name. For two sides, the default is 50% each. **More options** lets you select existing contacts, add more partners, specify percentages, choose a different section or give the partnership its own name.
 3. Open a card and use **Add IPO deal** for each IPO name and date. The book needs an opening date. Enter it in **Setup** if prompted.
-4. Add application accounts for that partnership. Expand an IPO to see its history, record an application or transfer, enter allotment and sale information, record charges and finalise the deal. Settlement and corrections depend on the deal status.
-5. Choose **Delete account** next to an application account to remove it from new applications in this partnership. Existing history stays available.
+4. Use **Add application account** once and choose the partnership book as the **Responsible side**. Every IPO partnership in that book can then use the account, including new ones. Accounts assigned to an outside partner stay within that IPO partnership. Personal ledgers and other books stay separate. Expand an IPO to see its own history, record an application or transfer, enter allotment and sale information, record charges and finalise the deal.
+5. **Edit**, **Rearrange**, **Delete account** and **Restore account** apply across the book for accounts labelled **Shared in**. Your ordering is personal. Deleting an account removes it from new applications and preserves past transactions.
 6. To remove a mistaken IPO, expand it, choose **Delete deal**, check the name, date and balance impact, then confirm. This reverses posted entries on their original dates and keeps the audit history. It does not transfer any money. Use **Deleted items** below the application accounts to restore a deal or account.
 7. Book admins can manage all eligible items. Members can manage accounts they added and deals they created if all posted events are theirs. Deletion reverses applications, allotments, sales, charges, profit shares and settlements together. Linked deals, pending approvals, approved entries and locked postings require separate review. If another deal is using the funds, resolve that activity first.
 8. Use the **IPOs** breadcrumb to return to all partner cards. Invitations and linked copies remain separate from creating a partner by name.
@@ -114,13 +114,12 @@ The split preview supports realised profit alone or realised plus unrealised gai
 
 The system retains original postings. Supported corrections create linked records for an amendment, reversal or restoration. A corrected or restored entry can be corrected again. Valuations can be superseded or voided. A sensitive change or a correction in a locked split period can require another partner’s vote. The tests amend ₹15.75 income to ₹16.00, a net change of ₹0.25. Each workflow has specific supported actions. For a settled IPO sale or charge, use the revision action under Joint deals. [Corrections](../../src/server/corrections.ts) · [Approval and posting](../../src/server/commands.ts)
 
-### Checks, spreadsheets and the English assistant
+### Checks and spreadsheets
 
 A balance check records a method, a date and a result. When the real account also holds someone’s private money, the holder can confirm it covers the partnership’s portion. The other partner can see the coverage result while the full statement amount stays private. Issues record disagreements and differences for follow-up. [Checks and issues screens](../../src/ui/book-panels.tsx) · [Privacy test](../../tests/e2e/workspace.mjs)
 
 A CSV or Excel import starts with column mapping, date interpretation and row review. Earlier records can be kept as pre-opening history. Later rows go through the standard entry preview and confirmation. Duplicate detection supports reloading the same sheet. Book exports produce a workbook or a ZIP of CSVs. The personal-records download has its own account scope. [Spreadsheet reader](../../src/domain/imports/sheet.ts) · [Export coverage](ENGINEERING.md#files-spreadsheets-and-exports)
 
-The English assistant recognises common income, spending, transfer, contribution, loan, interest and valuation instructions. It understands amount forms such as ₹1,200 and 1.5 lakh, and relative dates in the book’s calendar. Unclear amounts or ambiguous account names need a choice. Free cash, total value and realised profit can be answered from the current book. A draft uses the same preview as a manually entered command. Optional hosted interpretation requires consent, a provider key and available quota. [Parser](../../src/domain/assistant/parser.ts) · [Assistant screen](../../src/ui/assistant.tsx)
 
 ## What still needs evidence
 
@@ -159,7 +158,7 @@ Open a book and go to **Setup → Manage records**. Expand the group that contai
 | Borrower or contact | Loans → Manage borrowers and contacts | Renaming applies throughout this book. Linked users, pending invitations, loans and IPO partnerships can prevent deletion. |
 | Pending invitation | Setup → Manage records → Pending invitations | Revoke an unused invitation before removing its contact. To change the recipient or role, issue a new invitation. |
 | Loan | Expand the borrower row | The manager can edit terms. Only closed loans can be archived. Restore the borrower and loan section first if needed. |
-| Purpose | Partnership dashboard or Manage records | Release its reserved money first. |
+| Savings goal | Personal ledger, partnership dashboard or Manage records | Release any old reserve first. |
 | Personal payment method | Me → Payment methods | Loans already using it keep the payment details shared at the time. |
 | IPO partnership | Open the IPO partnership | Delete individual deals first. Restore the partnership before restoring its deals or application accounts. |
 | IPO deal or application account | Inside the IPO partnership | Use that partnership’s Deleted items for recovery. Check the reversal preview for posted deals. |

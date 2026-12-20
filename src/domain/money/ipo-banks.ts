@@ -13,8 +13,14 @@ export function sameHolder(a:string,b:string){
 
 // "free" is this book's unrestricted cash. Funds held for someone else
 // are usable only for that side's explicit portion of this application.
+export function availableCash(bank:IpoBank){
+ const free=BigInt(bank.funds.free??0);
+ const total=BigInt(bank.total);
+ return free<0n||total<0n?0n:free<total?free:total;
+}
 export function availableFor(bank:IpoBank,us:string,side:string){
- const balance=BigInt(bank.funds[side===us?"free":side]??0);
+ if(side===us)return availableCash(bank);
+ const balance=BigInt(bank.funds[side]??0);
  const total=BigInt(bank.total);
  return balance<0n||total<0n?0n:balance<total?balance:total;
 }

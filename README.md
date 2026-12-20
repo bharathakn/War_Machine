@@ -21,17 +21,19 @@ For your own addresses, run `npm run local:init` and set `SIGNUP_EMAILS` in `~/.
 
 Create your personal accounts, then create one partnership and invite the second verified address. Choose the first date after the previous profit settlement. Enter the assets and liabilities actually carried forward, followed by each partner’s net contributed capital. Enter withdrawn-and-recontributed profit once as capital. Enter remaining investment cost and current value separately. Both partners review the resulting opening difference before treating the figures as official.
 
-Personal Home shows your partnership capital, personal receivables and linked borrowing by currency. Use the partnership cards and task list to open the relevant book. [Personal Home walkthrough](docs/handoff/ENGINEERING.md#personal-home)
+Open **Dashboard → My books → Personal ledger** to see your partnership capital, personal receivables and linked borrowing by currency. Use the partnership cards and task list to open the relevant book. [Personal Home walkthrough](docs/handoff/ENGINEERING.md#personal-home)
 
 In **Home → Holdings**, create headings, assign new or existing sections, and review their deposits, withdrawals, values and results. [Holdings walkthrough](docs/handoff/ENGINEERING.md#holdings)
 
-In partnership **Home**, compare cash reserves with their targets and current-period performance with all-time results. [Dashboard walkthrough](docs/handoff/ENGINEERING.md#partnership-dashboard)
+In partnership **Home**, compare the combined Cash & Bank balance with savings goals and current-period performance with all-time results. [Dashboard walkthrough](docs/handoff/ENGINEERING.md#partnership-dashboard)
+
+Open **Cash & Bank → Transfer funds** to record a transfer between two accounts. Open an account to access **Add entry**, **Transfer funds** and **Full timeline** above history. Select a transaction type to inspect the entry. **Rearrange** saves the display order for your own login.
 
 Open **Timeline** to filter the book and expand an entry into its individual postings, or trace a valuation to the statement it revised. [Timeline walkthrough](docs/handoff/ENGINEERING.md#timeline)
 
 ## Build phases
 
-The existing product plan is the scope of the build. These are recommended development models for the two subscriptions. Deterministic book calculations always execute in the application. The optional hosted language assistant uses the separately configured Groq key. [Product plan](PLANNING.md) · [Technical specifications](docs/technical/README.md) · [OpenAI model guide](https://developers.openai.com/api/docs/guides/model-selection) · [Claude Code model guide](https://code.claude.com/docs/en/model-config)
+The existing product plan is the scope of the build. These are recommended development models for the two subscriptions. Deterministic book calculations always execute in the application. [Product plan](PLANNING.md) · [Technical specifications](docs/technical/README.md) · [OpenAI model guide](https://developers.openai.com/api/docs/guides/model-selection) · [Claude Code model guide](https://code.claude.com/docs/en/model-config)
 
 | Phase | Codex | Claude Code | Evidence needed to finish |
 |---|---|---|---|
@@ -40,7 +42,6 @@ The existing product plan is the scope of the build. These are recommended devel
 | 1B · Forms, access and membership | GPT-6.2 Sol, medium | Sonnet | Two people complete account setup, invite, approval and history on mobile |
 | 2 · Loans and joint IPOs | GPT-6.2 Astra, high | Opus | Borrower, co-funder and deal-side journeys all match the worked examples through the website |
 | 3 · Profit, statements and spreadsheets | GPT-6.2 Astra, high | Opus | Five split methods reconcile to the paise, imports survive retries and exports match the ledger |
-| 4 · English assistant | GPT-6.2 Sol, high | Sonnet | Consent, masked provider requests, ambiguity, provider refusal and quota fallback verified |
 | 5 · Borrower and counterparty sharing | GPT-6.2 Astra, high | Opus | Scoped projections, agreement evidence, disputes and linked drafts verified from both sides |
 | 6 · Installation and release | GPT-6.2 Sol for UI, Astra for release review | Sonnet for UI, Opus for recovery | Phone install, staging acceptance, an independent backup restore and your release approval |
 
@@ -56,7 +57,7 @@ The local build is available for testing. Under **Joint deals**, open a finalise
 2. **Staging infrastructure.** Use your GitHub account to create private application and backup repositories and initialise their default branches. Create your Vercel and Neon projects and choose the planned Singapore region. Vercel reserves Hobby for personal or non-commercial use. Confirm eligibility for this business-record use before connecting a live deployment. Local testing requires no hosting account. [Vercel terms](https://vercel.com/legal/terms) Use a fixed staging URL and separate staging credentials. Check any account-specific quota or payment-card prompt before enrolling.
 3. **Database and files.** Supply the direct Neon owner connection to the migration and backup environment. Bootstrap roles using `db/bootstrap/00_roles.sql`, then run `npm run migrate` with `OWNER_DATABASE_URL`. Give the app pooled connections for `wm_app`, `wm_auth` and `wm_jobs`. Create a private S3-compatible bucket with an application credential and a separate read-only backup credential.
 4. **Sign-in and delivery.** Enable two-step verification on the Gmail sender and create an app password. Create a Google OAuth web client and register each environment’s exact `/api/auth/callback/google` URL. Supply the client ID, secret and sender settings through the hosting secret manager. The two account owners must each click their own verification link.
-5. **Application secrets.** Set the canonical HTTPS URL, environment, long independent auth, agreement-HMAC and cron secrets. Generate separate VAPID keys for each environment if enabling push. Add a Groq API key only if you want remote English interpretation. The local parser and forms work without that key. Use the names in the environment template. [Environment variables](.env.example)
+5. **Application secrets.** Set the canonical HTTPS URL, environment, long independent auth, agreement-HMAC and cron secrets. Generate separate VAPID keys for each environment if enabling push. Use the names in the environment template. [Environment variables](.env.example)
 6. **Recovery ownership.** Generate an age identity on your own device. Keep two offline copies of the private identity. Configure only its public recipient for the backup job. Keep a monthly encrypted backup yourself and use your private identity for the quarterly restore drill.
 7. **Release.** You and your partner verify the masked rehearsal, compare the candidate opening balances to your records and decide when to make the private deployment official. Staging must demonstrate real email delivery, provider quotas, recovery and access from both devices. Enter passwords and private keys directly in the relevant secret managers.
 
@@ -72,6 +73,6 @@ To restore, prepare a fresh local PostgreSQL 18 database named `rehearsal` with 
 
 For a candidate migration, restore the encrypted set to a fresh local scratch database named `rehearsal`. Set `WM_RESTORE_DATABASE_URL` to that copy and run `node scripts/rehearse-release.mjs /path/to/manifest.json`. The rehearsal compares the source watermarks, masks the restored records, applies the candidate migrations and checks the same watermarks again. For production, take a fresh pre-release backup and capture watermarks with `node scripts/backup/ledger.mjs capture /private/path/watermarks.json`. Run the migration against the release branch and then use the same script with `verify` and the captured file. Keep the original branch available for rollback.
 
-Once the staging project exists, run `npm run check:staging` with that environment’s restricted credentials. Set `VERCEL_AUTOMATION_BYPASS_SECRET` in the checker environment if you use a protected preview with an automation bypass. It checks the two-person access configuration, live database roles, unsigned access, indexing headers, SMTP authentication, bucket privacy and the configured Groq models. It creates and removes one random staging object. Human acceptance still covers delivery to both inboxes, the Google sign-in consent screen, actual push delivery and both partners’ devices.
+Once the staging project exists, run `npm run check:staging` with that environment’s restricted credentials. Set `VERCEL_AUTOMATION_BYPASS_SECRET` in the checker environment if you use a protected preview with an automation bypass. It checks the two-person access configuration, live database roles, unsigned access, indexing headers, SMTP authentication and bucket privacy. It creates and removes one random staging object. Human acceptance still covers delivery to both inboxes, the Google sign-in consent screen, actual push delivery and both partners’ devices.
 
 [Local screen and role acceptance review](docs/handoff/LOCAL-ACCEPTANCE.md)

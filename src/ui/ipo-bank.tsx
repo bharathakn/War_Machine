@@ -30,7 +30,7 @@ export function useIpoBank(data:BookData,active:boolean,fields:Record<string,str
  const matches=data.sections.filter(s=>s.type==="bank"&&s.currency===book.currency&&sameHolder(s.holder_name??"",holder));
  if(!matches.length)return {blocked:true,field:<p role="alert">No {book.currency} bank matches {holder}. <a href={"/workspace?book="+book.id+"&tab=market&category=cash"}>Add a bank or edit its account holder</a>.</p>};
  if(!path||result?.path!==path)return {blocked:true,field:<p role="status">{path?"Checking available balances…":"Enter the application date to check "+holder+"’s balance."}</p>};
- const banks=result.banks.filter(b=>sameHolder(b.holder,holder));
+ const banks=matches.flatMap(s=>result.banks.filter(b=>b.id===s.id&&sameHolder(b.holder,holder)));
  const source=fields.fundingSide||us;
  let amount=0n;
  try{amount=BigInt(toMinor(fields.amountMinor??"",book.decimals));}catch{/* Wait for a valid amount. */}

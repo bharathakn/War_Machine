@@ -15,7 +15,6 @@ Confidence labels:
 
 | Order | Limit | Roughly means | Warning at | When reached |
 |---|---|---|---|---|
-| 1 | **AI: 200,000 tokens a day per model, whole site** | 100–150 AI drafts a day on the main model, for everyone together | 80% | Forms only until reset |
 | 2 | **Database compute: 100 CU-hours a month** | Database awake about 13 hours a day | 70% | **Site is down until the month resets.** Data is safe |
 | 3 | **Email: 500 a day** | Around 150 new sign-ups a day, with other mail | 350 | Reminders stop first, sign-in mail last |
 | 4 | **Database egress: 5 GB a month** | Shared by queries, files and backups | 70% | Compute suspended until reset |
@@ -89,21 +88,6 @@ We cap ourselves at **450 a day** ([18](18-notifications-and-jobs.md)).
 
 Sources: [Limits](https://support.google.com/mail/answer/22839) · [App passwords](https://support.google.com/accounts/answer/185833) · [SMTP on Vercel](https://vercel.com/kb/guide/serverless-functions-and-smtp)
 
-## 5. Groq Free
-
-| Item | Limit | Confidence |
-|---|---|---|
-| `openai/gpt-oss-20b` (main) | 30 requests a minute, 1,000 a day, 8,000 tokens a minute, 200,000 a day | Reported, matches the official base table |
-| `openai/gpt-oss-120b` (backup) | Same, counted separately | Reported |
-| Strict JSON schema | Both models | Official |
-| Training on inputs | Not permitted by the agreement | Official |
-| Retention | Not retained by default. May log up to 30 days for abuse or reliability | Official |
-| Zero Data Retention | A setting. Confirm it is available on the free account | Official, eligibility unclear |
-| Location | United States | Official |
-| Age | 18 or over | Official |
-
-Sources: [Limits](https://console.groq.com/docs/rate-limits) · [Data](https://console.groq.com/docs/your-data) · [Agreement](https://console.groq.com/docs/legal/services-agreement) · [Structured output](https://console.groq.com/docs/structured-outputs)
-
 ## 6. GitHub Free
 
 | Item | Limit | Confidence |
@@ -157,7 +141,7 @@ Check the usage dashboards weekly. At 70% of any monthly limit, choose deliberat
 
 | Option | Cost | Trade-off |
 |---|---|---|
-| Reduce use: smaller pages, fewer AI messages, pause new sign-ups | ₹0 | Less capable |
+| Reduce use: smaller pages, pause new sign-ups | ₹0 | Less capable |
 | Move the database to Supabase Free | ₹0 | Always-on compute, but 500 MB, pauses when unused, no branches. Its Data API must be switched off |
 | Keep public sign-up as a capped beta | ₹0 | Slower growth |
 | Pay for the one service that is full | Paid | Needs the owner to change Golden Rule 12 |
@@ -173,6 +157,5 @@ Never open several accounts to multiply a free allowance. Providers treat it as 
 | [Supabase Free](https://supabase.com/pricing) as primary | Smaller, pauses, no branches. [Indian block in early 2026](https://supabase.com/blog/navigating-regional-network-blocks) |
 | Vercel Blob | 1 GB, and access stops for 30 days when exceeded |
 | [Gemini free tier](https://aistudio.google.com/docs/terms) | Human review and product improvement on submitted data |
-| Cloudflare Workers AI | 10,000 free neurons a day, roughly 300 drafts on a small model. A possible backup, but its data terms and strict-schema support weren't verified |
 | [Brevo](https://help.brevo.com/hc/en-us/articles/14925263522578) | Replaces a Gmail sender without an owned domain |
 | Resend and similar | Need an owned domain |

@@ -37,6 +37,7 @@ export async function configureDeal(db:Connection,book:string,action:string,body
    if(party)await query("insert into app.purposes(book_id,kind,name,held_key) values($1,'held',$2,$3)",[book,"Held for "+side.name,"deal:"+deal.id+":side:"+side.id]);
   }
   await query("insert into app.purposes(book_id,kind,name,held_key) values($1,'held','IPO result to share',$2)",[book,"deal:"+deal.id+":pending"]);
+  await query("select app.share_ipo_accounts($1)",[book]);
   return {...deal,section:section.id};
  }
  if(action==="deal-rounds"){
@@ -48,7 +49,9 @@ export async function configureDeal(db:Connection,book:string,action:string,body
  const p=z.strictObject({deal:uuid,label:name,holder:name,side:uuid,institution:name.optional(),operator:name.optional()}).parse(body);
  if(!(await query("select 1 from app.deals where id=$1 and book_id=$2 and status='active' and mirror_of_side is null",[p.deal,book])).length)throw new HttpError(422,"USE_SOURCE_EVENT_OFFER");
  const [account]=await query("insert into app.application_accounts(book_id,label,holder_name,operator_name,institution) values($1,$2,$3,$4,$5) returning id",[book,p.label,p.holder,p.operator,p.institution]);
- return (await query("insert into app.deal_accounts(book_id,deal_id,account_id,responsible_side_id) values($1,$2,$3,$4) returning id",[book,p.deal,account.id,p.side]))[0];
+ const [mapping]=await query("insert into app.deal_accounts(book_id,deal_id,account_id,responsible_side_id) values($1,$2,$3,$4) returning id",[book,p.deal,account.id,p.side]);
+ await query("select app.share_ipo_accounts($1)",[book]);
+ return mapping;
 }
 type Outcome={id:string,share:string,collected:string,balance:string,ppm:number};
 export type DealFact={deal:string,us:string,applying?:string,funded?:Record<string,string>,outcome?:Outcome[],cost?:string,side?:string,revision?:{number:number,originalOn:string,oldGross:string,oldFee:string,kind:string}};
@@ -225,9 +228,10 @@ export async function dealOptions(db:Connection,book:string){
     ) activity
     where r.book_id=$1 and d.status='active' order by r.created_at desc`);
  const accounts=await q(`select da.id,aa.label as name,aa.holder_name,da.responsible_side_id,da.deal_id,da.archived_at is not null as deleted,
-   app.can_manage_ipo(da.book_id,da.id,'account') can_manage
+   coalesce(da.shared_from,da.id) order_id,
+   app.can_manage_ipo(da.book_id,coalesce(da.shared_from,da.id),'account') can_manage
    from app.deal_accounts da join app.application_accounts aa on aa.id=da.account_id
-   where da.book_id=$1 and exists(select 1 from app.deals d where d.id=da.deal_id and d.status='active') order by aa.label,da.id`);
+   where da.book_id=$1 and aa.archived_at is null and exists(select 1 from app.deals d where d.id=da.deal_id and d.status='active') order by aa.label,da.id`);
  return {
   deals:await q("select id,name,(created_by=app.current_user_id() or app.is_admin($1)) as can_manage,mirror_of_side is not null as mirror from app.deals where book_id=$1 and status='active' order by name"),
   rounds:rounds.filter(r=>!r.deleted),deletedRounds:rounds.filter(r=>r.deleted),

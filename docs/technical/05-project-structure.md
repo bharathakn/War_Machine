@@ -57,7 +57,6 @@ war_machine/
 │   │   ├── workflow/               which action needs which approval
 │   │   ├── checking/
 │   │   ├── imports/
-│   │   ├── assistant/              parser, slots, validator
 │   │   └── commands/               one folder per command: schema and derive
 │   ├── contracts/                  API request and response schemas
 │   ├── server/                     SERVER ONLY
@@ -67,7 +66,7 @@ war_machine/
 │   │   ├── commands/               pipeline and one fact loader per command
 │   │   ├── services/               accounts, books, loans, deals, splits …
 │   │   ├── queries/                one file per screen read
-│   │   ├── adapters/               files, email, push, ai
+│   │   ├── adapters/               files, email, push
 │   │   ├── jobs/
 │   │   └── security/               rate limits, hashing, origin check
 │   └── ui/
@@ -147,8 +146,6 @@ A raw pool is never exported. Migrations and operator scripts use the owner conn
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Server | Yes | Dedicated account |
 | `VAPID_PUBLIC_KEY` | Server, sent to browser | No | |
 | `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Server | Yes | |
-| `GROQ_API_KEY` | Server | Yes | |
-| `AI_MODEL`, `AI_FALLBACK_MODEL` | Server | No | |
 | `AI_USER_DAILY_LIMIT`, `AI_SITE_DAILY_LIMIT` | Server | No | 15 and 130 |
 | `EMAIL_DAILY_LIMIT` | Server | No | 450 |
 | `CRON_SECRET` | Server | Yes | |

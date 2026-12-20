@@ -17,7 +17,7 @@ export async function verifyBookScreens({origin,book,A,B,C}){
     }
     if(tab==="setup"){
      assert.equal(await page.getByRole("button",{name:"Save opening date"}).count(),Number(role==="admin"));
-     assert.equal(await page.getByRole("button",{name:"Add purpose"}).count(),Number(role!=="viewer"));
+     assert.equal(await page.getByRole("button",{name:"Add goal"}).count(),Number(role!=="viewer"));
     }
     if(tab==="checks")assert.equal(await page.getByRole("button",{name:"Compare balances"}).count(),Number(role!=="viewer"));
     if(tab==="home")await page.getByRole("link",{name:"Excel workbook"}).waitFor();

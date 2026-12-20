@@ -40,7 +40,7 @@ export async function manageRecord(db:Connection,book:string,kind:string,rawId:s
  if(kind==="accounts"){
   const mapping=await query(`select a.account_id from app.deal_accounts a join app.deals d on d.id=a.deal_id
    where a.book_id=$1 and a.id=$2 and a.archived_at is null and d.status='active' and d.mirror_of_side is null
-   and app.can_manage_ipo($1,a.id,'account')`);
+   and app.can_manage_ipo($1,coalesce(a.shared_from,a.id),'account')`);
   if(!mapping)throw new HttpError(404,"ACCOUNT_UNAVAILABLE");
   args[1]=mapping.account_id;
  }
@@ -90,6 +90,7 @@ export async function manageRecord(db:Connection,book:string,kind:string,rawId:s
  else if(kind==="sections"&&restore)set+=",heading_id=(select h.id from app.headings h where h.id=t.heading_id and h.archived_at is null)";
  const updated=await query(`update app.${table} t set ${set} where ${where} returning t.id`);
  if(!updated)throw new HttpError(409,"RECORD_CHANGED");
+ if(kind==="deals"&&restore)await db.query("select app.share_ipo_accounts($1)",[book]);
  if(kind==="parties"&&p.action==="rename"){
   await db.query("update app.deal_sides set name=$3 where book_id=$1 and party_id=$2 and deal_id in (select id from app.deals where book_id=$1 and mirror_of_side is null)",args);
   await db.query("update app.purposes p set name='Held for '||left($3,30)||' · '||left(f.id::text,8) from app.loan_funders f where f.book_id=$1 and f.party_id=$2 and p.book_id=f.book_id and p.held_key='funder:'||f.id",args);

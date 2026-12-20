@@ -18,7 +18,7 @@ The screen test opens all twelve workspace tabs in a narrow Chrome viewport for 
 |---|---|
 | Entry and private access | Closed registration, onboarding, invitation acceptance, separate personal books and unrelated-account denial. |
 | Home, Partnerships and Holdings | Personal totals, partnership cards, purpose targets, period comparisons, profit choices, grouped sections, foreign statements and physical custody on round-trip moves. |
-| Add entry and Approvals | Draft, preview, confirm, retry, vote, posted corrections and locked periods. Viewer sees read-only feedback on Add entry. The assistant and loan payment settings follow writer access. |
+| Add entry and Approvals | Draft, preview, confirm, retry, vote, posted corrections and locked periods. Viewer sees read-only feedback on Add entry. Loan payment settings follow writer access. |
 | Loans and Joint deals | Borrower-only records, reported payments, agreements, co-funded loans, recoveries, settlement, revisions and participant copies into another book. |
 | Timeline and Checks | Signed posting lines, date and person filters, purpose and measure drill-downs, check history, disputes and book audit pagination. |
 | Setup and exports | Admin opening date, writer setup forms, imports, native-currency records, and reader downloads in CSV and Excel. |

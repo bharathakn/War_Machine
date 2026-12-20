@@ -15,6 +15,8 @@ import {reopenPlan,postReopen,type ReopenPlan} from "./reopen";
 import {createLoan,changeTerms} from "./loans";
 import {payoutSplit} from "./payouts";
 import {calculateSplit} from "./profit";
+import {ipoBanks} from "./ipo-banks";
+import {availableCash} from "@/domain/money/ipo-banks";
 import {HttpError} from "./http";
 
 type Split=Awaited<ReturnType<typeof calculateSplit>>;
@@ -28,6 +30,11 @@ async function preview(db:Connection,book:string,id:string,type:string,p:Payload
   throw new HttpError(422,"BORROWER_UNAVAILABLE");
  if(p.loansSection&&!(await db.query("select 1 from app.sections where book_id=$1 and id=$2 and type='loans' and archived_at is null",[book,p.loansSection])).rowCount)
   throw new HttpError(422,"LOAN_SECTION_UNAVAILABLE");
+ if(type==="money.transfer"){
+  if(p.bank===p.otherBank)throw new HttpError(422,"CHOOSE_TWO_DIFFERENT_ACCOUNTS");
+  const banks=await db.query("select id from app.sections where book_id=$1 and id=any($2::uuid[]) and type='bank' and archived_at is null",[book,[p.bank,p.otherBank]]);
+  if(banks.rowCount!==2)throw new HttpError(422,"BANK_ACCOUNT_UNAVAILABLE");
+ }
  let selectedPayment;
  if(p.paymentMethod){
   const {rows:[member]}=await db.query("select app.my_member_id($1) id",[book]);
@@ -94,6 +101,15 @@ async function preview(db:Connection,book:string,id:string,type:string,p:Payload
   const key=l.section_id+":"+(l.purpose_id??"");
   const change=cashChanges.get(key)??{section:l.section_id!,purpose:l.purpose_id,amount:0n};
   change.amount+=BigInt(l.amount_minor);cashChanges.set(key,change);
+ }
+ // Check net changes, including both legs when a transfer is amended.
+ if(effects.some(l=>l.kind==="transfer")){
+  const available=await ipoBanks(db,book,p.occurredOn);
+  for(const change of cashChanges.values()){
+   if(change.purpose||change.amount>=0n)continue;
+   const bank=available.find(b=>b.id===change.section);
+   if(bank&&-change.amount>availableCash(bank))throw new HttpError(422,"INSUFFICIENT_AVAILABLE_BALANCE_FOR_THIS_TRANSFER_DATE");
+  }
  }
  const after=[...cashChanges.values()].map(v=>{
   const current=balances.find(r=>r.section_id===v.section&&(r.purpose_id??null)===(v.purpose??null));

@@ -129,7 +129,7 @@ Icons shown above as symbols are Lucide icons in the product, not emoji. The tab
 | `EmptyState` | Small original illustration, sentence, one button |
 | `Avatar` | WebP photo, or initials on a colour derived from the id |
 | `TabBar`, `SideNav`, `TopBar` | Same five destinations everywhere |
-| `QuickActionSheet` | Add money, move, loan, payment, charge, value, assistant |
+| `QuickActionSheet` | Add money, move, loan, payment, charge, value |
 
 ## 9. Status chips
 

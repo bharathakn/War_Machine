@@ -120,7 +120,6 @@ Usernames are 3–30 characters of `a-z 0-9 _`. Reserved: `admin`, `support`, `w
 | Invite member or viewer, change roles, settings | ✓ | — | — |
 | Accept another member's correction | ✓ | If author | — |
 | Approve after no response | ✓ | — | — |
-| Use the AI assistant | ✓ | ✓ | — |
 
 ## 5. Invitations
 
@@ -158,9 +157,8 @@ Usernames are 3–30 characters of `a-z 0-9 _`. Reserved: `admin`, `support`, `w
 | Sign-up | "Other users can't see your partnerships or loans. The operator of War Machine can access stored data to run and fix the service." |
 | Invitation | "You will share this partnership's records with its members." or "You will see only this loan." |
 | Phone field | "Used as a contact detail. Choose who can see it in Privacy." |
-| AI first use | "Your message is sent to Groq in the United States to understand it. Known names are replaced first. You can always use forms." |
 | Delete account | "Shared records stay for the other people, with your name. Encrypted backups expire within 12 weeks." |
 
 Never write "only you can see your data", "end-to-end encrypted" or "we cannot see your data". None is true.
 
-The privacy policy must name: operator access, Vercel, Neon (Singapore), Google, Groq (United States), GitHub encrypted backups, push providers, retention, deletion and a contact.
+The privacy policy must name: operator access, Vercel, Neon (Singapore), Google, GitHub encrypted backups, push providers, retention, deletion and a contact.

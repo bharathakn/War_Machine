@@ -43,14 +43,25 @@ async function handle(req:Request,ctx:{params:Promise<{path:string[]}>}){
    }
    if(profile.status!=="active" && method!=="GET")throw new HttpError(403,"READ_ONLY");
    if(method!=="GET" && !(await db.query("select app.hit_limit($1,60,90) ok",["actions:"+user])).rows[0].ok)throw new HttpError(429,"RATE_LIMIT");
+   if(route==="me/list-order"&&method==="POST"){
+    const {list,ids}=z.strictObject({
+     list:z.string().regex(/^(books|banks|methods|[0-9a-f-]{36}:(sections|categories|deals|rounds|accounts|parties|loans|purposes|headings|members|overview))$/),
+     ids:z.array(z.string().regex(/^[a-z0-9-]{1,48}$/)).max(1000).refine(ids=>new Set(ids).size===ids.length)
+    }).parse(body);
+    if(list.includes(":")&&!(await db.query("select 1 from app.books where id=$1",[z.uuid().parse(list.split(":")[0])])).rowCount)
+     throw new HttpError(404,"BOOK_UNAVAILABLE");
+    await db.query("update app.user_preferences set list_order=jsonb_set(list_order,array[$2::text],$3::jsonb),updated_at=now() where user_id=$1",[user,list,JSON.stringify(ids)]);
+    return {saved:true};
+   }
    if(route==="home"&&method==="GET"){
+    const orders=(await db.query("select list_order from app.user_preferences where user_id=$1",[user])).rows[0]?.list_order??{};
     const books=(await db.query("select id,name,kind,currency,start_date::text,app.book_role(id) role from app.books where archived_at is null order by kind desc,created_at")).rows;
     const archived=(await db.query("select id,name,currency,app.book_role(id) role from app.books where kind='partnership' and archived_at is not null order by archived_at desc")).rows;
     const invites=(await db.query("select app.my_invitations() as i")).rows.map(r=>r.i);
     const shared=(await db.query("select app.my_borrowed_loans() as loan")).rows.map(r=>r.loan);
     const funded=(await db.query("select app.my_shared_loans() as loan")).rows.map(r=>r.loan);
     const deals=(await db.query("select app.my_shared_deals() as deal")).rows.map(r=>r.deal);
-    const links=(await db.query("select * from app.my_linked_parties()")).rows;return {books,archived,invites,shared,funded,deals,links,summary:await personalHome(db,shared)};
+    const links=(await db.query("select * from app.my_linked_parties()")).rows;return {orders,books,archived,invites,shared,funded,deals,links,summary:await personalHome(db,shared)};
    }
    if(route==="me/payment-methods"&&method==="GET")return paymentMethods(db);
    if(route==="me/payment-methods"&&method==="POST")return savePaymentMethod(db,body);

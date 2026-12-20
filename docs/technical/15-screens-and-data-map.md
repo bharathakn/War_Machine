@@ -23,7 +23,6 @@ flowchart TB
     WS --> MEM["Members"]
     WS --> SP["Profit splits"]
     WS --> IS["Issues and drafts"]
-    WS --> AI["Assistant"]
     WS --> ST["Settings"]
     LN --> BT["One tab per loan"]
 ```
@@ -86,7 +85,7 @@ All under `/partnerships/:bookId`. A personal space uses the same components und
 | Approvals | `/approvals/:id` | `…/approvals` | Vote, override, record now | `approvals` |
 | Checks | `/checks` | `…/checks` | New check | `checks` |
 | Import | `/import` | `…/imports/:id/rows` | Upload, map, run, label | `imports` |
-| Assistant | `/assistant` | `/ai/usage` | `…/ai/*` | `ai_sessions`, commands |
+| Rearrange | Book and account lists | `/home` | `/me/list-order` | `user_preferences` |
 | History | `/history` | `…/audit` | none | `audit_events` |
 | Settings | `/settings` | `…` | `PATCH …`, export | `books` |
 

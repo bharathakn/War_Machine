@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
 import type {BookData,SplitChoice} from "./types";
+import {day} from "./ledger-view";
 import {Entry} from "./entry";
 import {SubmitForm} from "./forms";
 import {api} from "./http";
@@ -31,7 +32,7 @@ export function ProfitChoices({data,done}:{data:BookData;done:()=>void}){
  if(data.book.kind!=="partnership"||!data.splitChoices.length)return null;
  const periods=Map.groupBy(data.splitChoices,s=>s.split_id);
  return <section className="panel"><h2>Allocated profit</h2>
-  {Array.from(periods,([id,shares])=><details key={id}><summary>{shares[0].from_on} – {shares[0].to_on}</summary>
+  {Array.from(periods,([id,shares])=><details key={id}><summary>{day(shares[0].from_on)} – {day(shares[0].to_on)}</summary>
    {shares.map(s=><Share key={s.member_id+":"+s.requested_minor+":"+s.available_minor} data={data} share={s} done={done}/>)}
   </details>)}
  </section>;

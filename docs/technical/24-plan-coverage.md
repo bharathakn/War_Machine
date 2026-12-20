@@ -13,7 +13,7 @@ Status:
 
 | # | Rule | How it is guaranteed | Where | Status |
 |---|---|---|---|---|
-| 1 | Never invent or guess | Questions instead of defaults, evidence rule, explicit principal and interest, explicit "What was this?" | [14](14-commands.md), [17](17-ai-assistant.md) | Designed |
+| 1 | Never invent or guess | Questions instead of defaults, evidence rule, explicit principal and interest, explicit "What was this?" | [14](14-commands.md) | Designed |
 | 2 | Nothing saved without confirmation | An entry needs a confirmed, posted command | [10](10-workflows-and-states.md) | Tested design |
 | 3 | Moving money is not earning | Transfers touch only asset accounts | [06](06-money-ledger.md) | Tested design |
 | 4 | Principal back is not income | Separate accounts and an integrity check | [07](07-loans.md) | Tested design |
@@ -85,8 +85,6 @@ Status:
 | 21.1 | Checking | [19 §4](19-files-import-export-checking.md) | Designed |
 | 21.2 | Issues | [10 §9](10-workflows-and-states.md) | Tested design |
 | 22 | Notifications and reminders | [18](18-notifications-and-jobs.md) | Designed |
-| 23.1 | Assistant flow | [17 §1](17-ai-assistant.md) | Designed |
-| 23.2 | Assistant rules | [17 §3–10](17-ai-assistant.md) | Designed |
 | 23.3 | Forms always work | [14](14-commands.md) | Designed |
 | 24 | Eight safeguards | [20 §1](20-data-safety.md) | Tested design |
 | 25 | Privacy and operator | [11 §7](11-accounts-privacy-invitations.md), [12 §11](12-security.md) | Designed |
@@ -132,7 +130,6 @@ Status:
 | 29 | Finding people | `find_people` |
 | 30 | Three channels | `notification_preferences`, `outbox` |
 | 31 | Deletion | `request_deletion`, `finish_deletion` |
-| 32 | AI | [17](17-ai-assistant.md) |
 | 33 | Design | [16](16-design-system.md) |
 | 34 | Data safety | [20](20-data-safety.md) |
 | 35 | Operator access | `operator_access`, procedure |
@@ -153,5 +150,3 @@ Status:
 | Automatic statement matching | Imports create drafts, checks store evidence |
 | Automatic value updates | Values arrive through `asset.update_value`, whoever sends it |
 | Store apps | PWA and versioned API |
-| Other AI languages | English is only in the prompt and parser |
-| Voice input | The assistant takes text from any source |
