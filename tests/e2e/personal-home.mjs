@@ -56,10 +56,7 @@ export async function verifyPersonalHome({A,B,C,ok,response,day,origin}){
  await A.page.getByRole("progressbar",{name:"Future investments funding"}).waitFor();
  assert.equal(await A.page.locator(".targets progress").getAttribute("value"),"0");
  const targetUrl=A.page.url();
- await A.page.getByRole("button",{name:"Give a loan",exact:true}).click();
- await A.page.getByRole("heading",{name:"New test partnership",exact:true}).waitFor();
- await A.page.getByRole("button",{name:"Open setup"}).waitFor();
- await A.page.getByRole("button",{name:"Back to New test partnership"}).click();
+ assert.equal(await A.page.getByRole("button",{name:"Give a loan",exact:true}).count(),0);
  await A.page.getByRole("button",{name:"Rename partnership"}).click();
  await dialog.getByLabel("Partnership name").fill("Updated partnership");
  await dialog.getByRole("button",{name:"Save name"}).click();

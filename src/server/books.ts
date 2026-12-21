@@ -54,7 +54,7 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
   const [totals]=await rows("select * from app.book_totals($1)");
   const currencies=await rows("select code,decimals from app.currencies order by code",[]);
   const sections=await rows("select id,name,type,currency,quantity_unit,holder_name,real_account_id from app.sections where book_id=$1 and archived_at is null order by sort_order,name,id");
-  const members=await rows("select member_id as id,full_name as name,role,user_id from app.book_people($1) where status='active' order by joined_at,member_id");
+  const members=await rows("select member_id as id,full_name as name,role,user_id,(joined_at at time zone (select time_zone from app.books where id=$1))::date::text joined_on from app.book_people($1) where status='active' order by joined_at,member_id");
   const purposes=await rows(`select p.id,p.name,p.target_minor,coalesce(b.reserved,0) reserved
    from app.purposes p left join (select purpose_id,sum(balance) reserved from app.balances($1)
     where account='cash' and purpose_id is not null group by purpose_id) b on b.purpose_id=p.id
@@ -62,6 +62,7 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
   const [performance]=await rows(`with period as (
    select max(to_on) last_split,app.book_today($1) today from app.profit_splits where book_id=$1 and status='locked')
    select period_start::text start,today::text through,
+    exists(select 1 from app.profit_splits where book_id=$1 and status='proposed') split_pending,
     before.realised,before.unrealised,before.interest,before.spent,
     (select count(*)::int from app.issues where book_id=$1 and status='open') open_issues,
     (select count(*)::int from app.approvals where book_id=$1 and status='pending') pending_approvals,
@@ -236,7 +237,11 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
   const p=z.strictObject({previewHash:hash,decision:z.enum(["approved","declined"]),note:z.string().max(500).optional()}).parse(body);
   const [a]=await rows("select command_id from app.approvals where book_id=$1 and id=$2",[book,id.parse(path[1])]);
   if(!a)throw new HttpError(404,"NOT_FOUND");
-  return (await rows("select app.cast_vote($1,$2,$3,$4) as status",[path[1],p.previewHash,p.decision,p.note]))[0];
+  const [vote]=await rows("select app.cast_vote($1,$2,$3,$4) as status",[path[1],p.previewHash,p.decision,p.note]);
+  if(vote.status==="rejected"){
+   await db.query("update app.profit_splits set status='rejected' where book_id=$1 and command_id=$2 and status='proposed'",[book,a.command_id]);
+  }
+  return vote;
  }
  if(path[0]==="members"&&path.length===2){
   const p=z.strictObject({role:z.enum(["admin","member","viewer"]),status:z.enum(["active","removed"])}).parse(body);

@@ -139,6 +139,7 @@ function NewAccount({data,category,done}:{data:BookData;category:Category;done:(
  }}>
   <label>{market?"Broker name":"Account name"}<input name="name" required maxLength={80}/></label>
   <label>Statement currency<select name="currency" defaultValue={currency}>{data.currencies.map(c=><option key={c.code}>{c.code}</option>)}</select></label>
+  {market&&<small>This is the default for statements. Choose a currency for each deposit or withdrawal.</small>}
   {category.type==="physical"&&<label>Quantity unit<input name="unit" required maxLength={80}/></label>}
   <label>{category.type==="bank"?"Account holder (required for IPOs)":"Account holder (optional)"}<input name="holder" maxLength={80}/></label>
  </SubmitForm>}</Modal>;
@@ -164,7 +165,7 @@ function Account({data,row,revision,done}:Omit<Props,"section"|"category">&{row:
   {data.book.writable&&asset&&<div className="broker-actions">
    {actions.map(([key,title,Icon],i)=><button className={i===0?"primary":""} key={key} onClick={()=>setAction(action===key?"":key)} aria-expanded={action===key}><Icon/>{title}</button>)}
   </div>}
-  {asset&&<p className="muted account-currency">{row.currency} · {row.valued?"Valued on "+day(row.valued):"No valuation yet"}{row.estimated?" · Estimated":""}
+  {asset&&<p className="muted account-currency">{row.type==="investment"?"Statement currency · ":""}{row.currency} · {row.valued?"Valued on "+day(row.valued):"No valuation yet"}{row.estimated?" · Estimated":""}
    {row.statement_native!==null&&" · "+money({currency:row.currency,decimals},row.statement_native)+" at "+row.statement_rate}
    {row.quantity!==null&&" · "+row.quantity+" "+(row.quantity_unit??"units")}{row.holder_name&&" · Held by "+row.holder_name}</p>}
   {action&&<Entry key={action} locked data={data} initial={action} preset={{asset:row.id}} done={done}/>}

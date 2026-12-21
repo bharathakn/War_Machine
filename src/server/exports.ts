@@ -46,7 +46,7 @@ export async function exportBook(db:Connection,book:string,format:string,params?
   if(format==="xlsx")sheets.push({sheet:name,columns:[],stickyRowsCount:1,data:data.map(r=>r.map(v=>({type:String,value:v})))});
   else files[name+".csv"]=strToU8(data.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(",")).join("\r\n"));
  }
- files["README.txt"]=strToU8("Monetary columns have exact minor units and matching decimal columns. Native columns use the section currency. Rates are book currency per native unit. Rows marked reversed remain part of the audit history.");
+ files["README.txt"]=strToU8("Monetary columns have exact minor units and matching decimal columns. Native columns use the recorded transaction currency, which can differ from the broker statement currency. Rates are book currency per native unit. Rows marked reversed remain part of the audit history.");
  const filename=report?"war-machine-"+report+".xlsx":"war-machine-"+(format==="xlsx"?"ledger.xlsx":"ledger.zip");
  const bytes=format==="xlsx"?await writeXlsx(sheets).toBuffer():zipSync(files,{level:3});
  return new Response(new Uint8Array(bytes),{headers:{"Content-Type":format==="xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/zip","Content-Disposition":'attachment; filename="'+filename+'"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});

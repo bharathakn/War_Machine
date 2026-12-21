@@ -1,3 +1,4 @@
+import {verifySplitBroker} from "./split-broker.mjs";
 import {verifyCategoryNames} from "./screens.mjs";
 import {verifyApplicationCopy,verifyReview} from "./review.mjs";
 import {verifyRecords} from "./records.mjs";
@@ -117,6 +118,7 @@ try{
  assert.equal((await ok(B.context,"/api/v1/me/payment-methods")).length,0);
  await A.page.goto(origin+"/workspace");
  await A.page.getByRole("button",{name:"P1",exact:true}).click();
+ await A.page.locator(".categories").getByRole("link",{name:/Loans/}).click();
  await A.page.getByRole("button",{name:"Give a loan",exact:true}).click();
  assert.equal(await A.page.getByLabel("Current book").inputValue(),book);
  assert.equal(await A.page.getByLabel("Action",{exact:true}).inputValue(),"loan.give");
@@ -481,6 +483,7 @@ try{
  await verifyReview({A,ok,response,day,origin});
  await verifyApplicationCopy({A,C,ok,day,origin});
  await verifyCategoryNames({origin,book,A,B,C,ok,response});
+ await verifySplitBroker({A,B,ok,day,origin});
  for(const job of ["morning","sweep"]){
   const r=await A.context.request.get(origin+"/api/jobs/"+job,{headers:{Authorization:"Bearer synthetic-scheduled-job-key"}});
   assert.equal(r.status(),200,job+" "+await r.text());

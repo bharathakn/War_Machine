@@ -23,6 +23,7 @@ import {Entry} from "./entry";
 import {EditCategory} from "./category-name";
 import {PersonalHome,SavedDrafts} from "./personal-home";
 import {Holdings} from "./holdings";
+import {ProfitSplitting} from "./profit-splitting";
 import {ProfitChoices} from "./profit-choices";
 import {BookOverview} from "./book-overview";
 import {AuditHistory} from "./audit-history";
@@ -31,10 +32,10 @@ import {decimalAmount,displayMoney} from "@/domain/money/format";
 import type {BookData,HomeData,Profile} from "./types";
 
 const nav=[["home","Home",Home],["partnerships","Partnerships",Users],["add","Add entry",PlusCircle],["loans","Loans",HandCoins],["me","Me",UserRound],["holdings","Holdings",Scale],["deals","IPOs",Scale],["timeline","Timeline",History],["approvals","Approvals",CheckCheck],["checks","Checks",Scale],["setup","Setup",Settings],["notifications","Notifications",Bell]] as const;
-type Tab=typeof nav[number][0]|"personal"|"give"|"market";
+type Tab=typeof nav[number][0]|"personal"|"give"|"market"|"split";
 function Notifications({revision}:{revision:number}){const {rows,error}=useRows<{id:string,kind:string,created_at:string}>("notifications",revision);return <section className="panel"><h2>Notifications</h2>{rows.map(r=><div className="row" key={r.id}><span>{r.kind.replaceAll("."," ").replaceAll("_"," ")}</span><small>{r.created_at.slice(0,10)}</small></div>)}{!rows.length&&<p>{error||"No notifications yet."}</p>}</section>}
 export function Workspace({initialTab="home",initialBook="",initialFilters="",category,section,borrower,initialIpo}:{initialIpo?:string;borrower?:string;category?:string;section?:string;initialTab?:string,initialBook?:string,initialFilters?:string}){
- const [tab,select]=useState<Tab>(initialTab==="market"||initialTab==="personal"||initialTab==="give"?initialTab:nav.find(n=>n[0]===initialTab)?.[0]??"home"),[revision,revise]=useState(0);
+ const [tab,select]=useState<Tab>(initialTab==="split"||initialTab==="market"||initialTab==="personal"||initialTab==="give"?initialTab:nav.find(n=>n[0]===initialTab)?.[0]??"home"),[revision,revise]=useState(0);
  const [who,setWho]=useState<{profile:Profile|null,email:string}|null>(null),[loaded,setHome]=useState<(HomeData & {orders:Orders})|null>(null),[id,setId]=useState(initialBook),[snapshot,setSnapshot]=useState<BookData|null>(null),[error,setError]=useState("");
  const [ipo,setIpo]=useState(initialIpo);
  const [timelineFilters,setTimelineFilters]=useState(initialFilters);
@@ -65,8 +66,8 @@ export function Workspace({initialTab="home",initialBook="",initialFilters="",ca
  }
  return <OrderContext.Provider value={orderContext}><header className="apphead"><Brand/>{who?.profile&&<div className="user-tools"><ProfileMenu name={who.profile.name} edit={()=>go("me")} logout={logout}/></div>}</header>{who&&!who.profile?<div className="authshell"><Onboard done={done}/></div>:<div className="appframe"><main className="work desk">{error&&<div role="alert" className="alert">{error} <button onClick={done}>Retry</button></div>}{!data||!home||!who?.profile?<p aria-live="polite">{error?"Workspace unavailable.":"Loading your books…"}</p>:<>
  {tab==="deals"?<Deals key={id} data={data} home={home} ipo={ipo} revision={revision} done={done}/>:tab==="market"?<Markets key={id} data={data} revision={revision} done={done} category={category} section={section}/>:<>
- <Crumbs items={tab==="home"||tab==="personal"?[[data.book.name]]:[[data.book.name,"/workspace?book="+id+"&tab="+(data.book.kind==="personal"?"personal":"home")],[tab==="give"?"Give a loan":tab==="loans"?data.categoryNames.loans:nav.find(n=>n[0]===tab)?.[1]??""]]}/>
- <div className="book-title"><h1>{tab==="home"?data.book.name:tab==="give"?"Give a loan":tab==="personal"?"Personal ledger":tab==="loans"?data.categoryNames.loans:nav.find(n=>n[0]===tab)?.[1]}</h1>
+ <Crumbs items={tab==="home"||tab==="personal"?[[data.book.name]]:[[data.book.name,"/workspace?book="+id+"&tab="+(data.book.kind==="personal"?"personal":"home")],[tab==="split"?"Profit splitting":tab==="give"?"Give a loan":tab==="loans"?data.categoryNames.loans:nav.find(n=>n[0]===tab)?.[1]??""]]}/>
+ <div className="book-title"><h1>{tab==="home"?data.book.name:tab==="split"?"Profit splitting":tab==="give"?"Give a loan":tab==="personal"?"Personal ledger":tab==="loans"?data.categoryNames.loans:nav.find(n=>n[0]===tab)?.[1]}</h1>
  {tab==="loans"&&<EditCategory data={data} done={done} id="loans"/>}
  {tab==="home"&&data.book.role==="admin"&&<Modal label="Rename partnership" trigger={<Pencil/>}>{close=><SubmitForm button="Save name" submit={async d=>{await api("books/"+id,d,"PATCH");close();done();}}>
   <label>Partnership name<input name="name" defaultValue={data.book.name} required maxLength={80}/></label>
@@ -99,12 +100,13 @@ export function Workspace({initialTab="home",initialBook="",initialFilters="",ca
   <Timeline compact done={done} key={"recent"+id} data={data} revision={revision}/>
   <section className="panel book-export"><h2>Export this book</h2><div className="actions"><a className="button" href={"/api/v1/books/"+id+"/export?format=xlsx"}>Excel workbook</a><a className="button" href={"/api/v1/books/"+id+"/export?format=csv"}>CSV archive</a></div></section>
  </>}
- {tab==="give"&&<><button onClick={()=>go(data.book.kind==="personal"?"personal":"home")}>Back to {data.book.name}</button>
+ {tab==="split"&&<ProfitSplitting key={id} data={data} done={done}/>}
+ {tab==="give"&&<><button onClick={()=>go("loans")}>Back to {data.categoryNames.loans}</button>
  <section className="panel"><h2>{data.book.name}</h2>
- {data.book.writable&&(!data.book.start_date||!data.parties.length||!["bank","loans"].every(type=>data.sections.some(s=>s.type===type&&s.currency===data.book.currency)))&&<>
- <p>To give a loan, set the opening date and add a bank, a loans section and a borrower in this book.</p>
+ {data.book.writable&&(!data.book.start_date||!data.parties.length||!data.sections.some(s=>s.type==="bank"&&s.currency===data.book.currency))&&<>
+ <p>To give a loan, set the opening date and add a bank in {data.book.currency} and a borrower in this book.</p>
  <button onClick={()=>go("setup")}>Open setup</button></>}
- </section><Entry key={id} data={data} initial="loan.give" preset={borrower&&data.parties.some(p=>p.id===borrower)?{borrower}:{}} done={done}/></>}
+ </section><Entry key={id} data={data} locked initial="loan.give" preset={borrower&&data.parties.some(p=>p.id===borrower)?{borrower}:{}} done={done}/></>}
  {tab==="add"&&<><SavedDrafts key={"drafts"+id} data={data} revision={revision} done={done}/><Entry key={id} data={data} preset={section&&tab===initialTab&&data.sections.some(s=>s.id===section&&s.type==="bank")?{bank:section}:{}} done={done}/></>}
  {tab==="setup"&&<>{data.book.writable&&<Setup key={id} data={data} done={done}/>}<Partnership data={data} done={done}/>{data.book.kind==="partnership"&&data.book.writable&&<MoveSection key={"move"+id} data={data} revision={revision} done={done}/>} {data.book.start_date&&<Imports key={id} data={data} revision={revision} done={done}/>}</>}
  {tab==="holdings"&&<Holdings key={id} data={data} revision={revision} done={done}/>}
@@ -117,7 +119,7 @@ export function Workspace({initialTab="home",initialBook="",initialFilters="",ca
  {tab==="loans"&&<><Lending key={id} data={data} done={done} give={()=>go("give")}/>{data.reports.length>0&&<section className="panel"><h2>Reported repayments</h2>{data.reports.map(r=><details key={r.id}><summary>{r.name} · {displayMoney(r.amount_minor,data.book.currency,data.book.decimals)} · {r.paid_on}</summary><p>{r.note}</p>{r.proof_file_id&&<a href={"/api/v1/files/"+r.proof_file_id}>View payment proof</a>}{data.book.writable&&<><Entry data={data} initial="loan.record_payment" preset={{loan:r.loan_id,report:r.id,occurredOn:r.paid_on,...(r.principal_minor==null?{}:{principalMinor:decimalAmount(r.principal_minor,data.book.decimals)}),...(r.interest_minor==null?{}:{interestMinor:decimalAmount(r.interest_minor,data.book.decimals)})}} done={done}/><SubmitForm button="Reject report" after={done} submit={d=>api("books/"+id+"/reports/"+r.id+"/reject",d)}><label>Reason<input name="reason" maxLength={80} required/></label></SubmitForm></>}</details>)}</section>}{(data.book.kind==="personal"||home.shared.length>0)&&<Borrower loans={home.shared} done={done}/>}<Funded loans={home.funded}/><Linked home={home} data={data} revision={revision} done={done}/></>}
  {tab==="me"&&<section className="panel"><h2>{who.profile.name}</h2><p>@{who.profile.username} · {who.email}</p><SubmitForm after={done} submit={d=>api("me",{name:d.name,city:d.city,bio:d.bio,nameSearchable:d.search==="on",trustVisible:d.trust==="on"},"PATCH")}><label>Full name<input name="name" defaultValue={who.profile.name} required/></label><label>City<input name="city" defaultValue={who.profile.city??""}/></label><label>Bio<textarea name="bio" defaultValue={who.profile.bio??""}/></label><label className="check"><input type="checkbox" name="search" defaultChecked={who.profile.name_searchable}/>Allow name search</label><label className="check"><input type="checkbox" name="trust" defaultChecked={who.profile.trust_visible}/>Show my trust information</label></SubmitForm><PaymentMethods data={data} done={done}/><AccountTools profile={who.profile} done={done}/><button onClick={logout}>Sign out</button></section>}
  <footer className="workspace-footer">
- <label>Current book<select value={id} onChange={e=>{setId(e.target.value);go(["personal","give","market","home"].includes(tab)?(home.books.find(b=>b.id===e.target.value)?.kind==="personal"?"personal":"home"):tab,e.target.value);}}>{home.books.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+ <label>Current book<select value={id} onChange={e=>{setId(e.target.value);go(["personal","give","market","home","split"].includes(tab)?(home.books.find(b=>b.id===e.target.value)?.kind==="personal"?"personal":"home"):tab,e.target.value);}}>{home.books.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
  <nav aria-label="Workspace">{links()}</nav></footer>
  </>}</main></div>}</OrderContext.Provider>;
 }

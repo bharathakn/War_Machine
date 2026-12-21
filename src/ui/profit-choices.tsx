@@ -15,7 +15,7 @@ function Share({data,share,done}:{data:BookData;share:SplitChoice;done:()=>void}
  return <article><h4>{share.name}{mine?" (you)":""}</h4>
   <p>Allocated {money(share.amount_minor)}</p>
   {BigInt(share.amount_minor)>0n&&<>
-   {share.choice?<p>Retain {money(String(BigInt(share.amount_minor)-BigInt(share.requested_minor)))} · Withdraw {money(share.requested_minor)}</p>:<p>Awaiting choice</p>}
+   {share.choice?<p>Retain {money(String(BigInt(share.amount_minor)-BigInt(share.requested_minor)))} · Withdraw {money(share.requested_minor)}</p>:<p>Retained in capital. You can request a withdrawal below.</p>}
    <p>Paid from this allocation {money(share.paid_minor)} · Available to pay {money(share.available_minor)}</p>
    {mine&&data.book.writable&&<SubmitForm button="Save my choice" after={done} submit={d=>api("books/"+data.book.id+"/splits/"+share.split_id+"/choice",{
     withdrawMinor:mode==="reinvest"?"0":toMinor(d.withdraw,data.book.decimals)

@@ -21,6 +21,7 @@ export function Lending({data,done,give}:{data:BookData;done:()=>void;give:()=>v
   <div className="section-bar"><h2>Borrowers</h2>
    <Rearrange title="loans" list={book.id+":loans"} items={loans}/>
    {book.writable&&<div className="loan-tools">
+    {data.parties.length>0&&<button className="primary" onClick={give}>Give a loan</button>}
     {active.length>0&&<button onClick={()=>setPayment(payment===null?"":null)}>Record payment</button>}
     <Modal label="Add borrower">{close=><SubmitForm button="Save borrower" submit={async fields=>{
      const person=await api<{id:string}>(root+"/parties",fields);setBorrower(person.id);close();done();
@@ -32,7 +33,7 @@ export function Lending({data,done,give}:{data:BookData;done:()=>void;give:()=>v
   </details>}
   {borrower&&data.parties.some(p=>p.id===borrower)&&<div className="alert" role="status">{data.parties.find(p=>p.id===borrower)?.name??"Borrower"} added. <a href={"/workspace?tab=give&book="+book.id+"&borrower="+borrower}>Give this borrower a loan</a></div>}
   {payment!==null&&book.writable&&<Entry key={payment} data={{...data,loans:active}} locked initial="loan.record_payment" preset={payment?{loan:payment}:{}} done={done}/>}
-  {!loans.length&&<p className="panel">No loans recorded yet. Select Give a loan to choose a borrower and funding account.</p>}
+  {!loans.length&&<p className="panel">No loans recorded yet. {data.parties.length?"Select Give a loan to choose a borrower and funding account.":"Add a borrower to start lending."}</p>}
   {book.kind==="partnership"&&BigInt(data.totals.lent_out)!==total("outstanding")&&<p>Outstanding principal includes co-funders. The partnership’s share is {money(book,data.totals.lent_out)}.</p>}
   {loans.map((l,i)=>{
    const open=active.includes(l);
@@ -60,6 +61,6 @@ export function Lending({data,done,give}:{data:BookData;done:()=>void;give:()=>v
     </div>
    </details>;
   })}
-  {book.writable&&<div className="actions loan-start"><button className="primary" onClick={give}>Give a loan</button></div>}
+
  </>;
 }

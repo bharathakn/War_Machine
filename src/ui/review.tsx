@@ -56,8 +56,14 @@ export function Effects({data,lines,deal,after=[],kind,split}:{
    </>}
   </>}
   {split&&<>
+   <h4>Profit calculation</h4>
+   <Row data={data} label="Realised during the period" value={BigInt(split.realised)-BigInt(split.earlier)} signed/>
+   {BigInt(split.earlier)!==0n&&<Row data={data} label="Earlier unallocated result" value={BigInt(split.earlier)} signed/>}
+   {split.carriedAfter!==split.carried&&<Row data={data} label="Change in allocated unrealised gains or losses" value={BigInt(split.carriedAfter)-BigInt(split.carried)} signed/>}
+   <Row data={data} label={BigInt(split.amount)<0n?"Loss to allocate":"Profit to allocate"} value={BigInt(split.amount)} signed/>
    <h4>Member shares</h4>
-   {split.members.map(m=><Row key={m.id} data={data} label={names.get(m.id)??"Member"} value={BigInt(m.amount)} signed/>)}
+   {split.members.map(m=><Row key={m.id} data={data} label={names.get(m.id)??"Member"} value={BigInt(m.amount)} signed
+    note={"Capital at period end · "+money(data.book,BigInt(m.capitalAfter)-BigInt(m.amount))+" → "+money(data.book,m.capitalAfter)}/>)}
   </>}
   {effects.length>0&&<h4>What changes</h4>}
   {effects.map((l,i)=>{
@@ -98,7 +104,8 @@ export function Review({preview,data}:Props){
  const side=(id:string)=>id===deal?.us?data.book.name:data.sides.find(s=>s.id===id)?.name??"Partner";
  return <div className="review">
   <h3>{preview.title}</h3>
-  <p>{round&&round.ipo_name+" · "}{day(details.occurredOn)}</p>
+  {!preview.split&&<p>{round&&round.ipo_name+" · "}{day(details.occurredOn)}</p>}
+  {preview.split&&<p>{day(details.fromOn)} – {day(details.occurredOn)} · {details.planBasis==="realised"?"Realised only":"Realised and unrealised"} · {details.splitMethod.replaceAll("_"," ")}{details.percentages&&" ("+details.percentages.split(",").map(v=>Number(v)/10000+"%").join(", ")+")"}</p>}
   {details.custody&&<p>Destination holder · {details.destinationHolder||"Unnamed"}</p>}
   {allocation&&<p>Profit allocation · {day(allocation.from_on)} – {day(allocation.to_on)}</p>}
   {account&&<p>Application account · {account.name}</p>}

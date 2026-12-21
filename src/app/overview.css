@@ -202,3 +202,32 @@ button.icon-edit:has(.lucide-list-ordered):hover,button.icon-edit:has(.lucide-ar
  .movements select {max-width:100%;width:100%}
  .transaction-note {max-width:100%}
 }
+
+/* Account actions and partnership allocations */
+.account-tools + .broker-actions {margin-top:20px;gap:14px}
+.broker-actions button {min-height:46px}
+.desk .account-currency {margin:20px 0;line-height:1.65}
+.trade-currency {grid-column:1/-1}
+.formgrid:has(.deposit-fee) {align-items:start}
+.formgrid:has(.deposit-fee) fieldset {padding:18px;align-self:stretch;min-width:0;margin:0}
+.formgrid:has(.deposit-fee) fieldset label+label {margin-top:12px}
+.formgrid:has(.deposit-fee) fieldset output {display:block;margin-top:10px;font-weight:650;color:var(--brand)}
+.split-page fieldset p {margin:14px 0}
+.deposit-fee,.split-page fieldset {min-width:0;border:1px solid var(--line);border-radius:16px;padding:18px}
+.deposit-fee {background:#f6f9ff;align-self:stretch}
+.deposit-fee small,.split-page small {display:block;line-height:1.55;margin-top:8px}
+.split-page {display:grid;gap:20px}
+.split-page .section-bar {margin:0 0 12px}
+.split-page fieldset {margin:18px 0 8px}
+.split-page legend {padding:0 8px;font-size:18px;font-weight:650}
+.split-page legend svg {width:20px;vertical-align:middle;color:var(--brand)}
+.split-period {border-radius:12px;padding:14px;background:#eff5ff}
+.split-people {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+.split-people span {padding:14px;background:#f1f7ff;border-radius:12px;font-weight:600;overflow-wrap:anywhere}
+.split-preview {margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.split-preview .actions {margin-top:18px}
+@media(max-width:640px){
+ .split-page fieldset {padding:12px}
+ .account-tools + .broker-actions {gap:10px}
+ .split-page,.split-page .panel {min-width:0;grid-template-columns:minmax(0,1fr)}
+}

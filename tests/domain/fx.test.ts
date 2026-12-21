@@ -20,3 +20,11 @@ test("both foreign legs must convert to the same booked transfer",()=>{
  assert.throws(()=>convertedFields(slots,{...quotes,otherBank:{nativeMinor:"105",rate:"75"}},2));
  assert.throws(()=>convertedFields([],{bank:quotes.bank},2));
 });
+
+test("a foreign bank debit includes the broker fee exactly once",()=>{
+ const slots=fxSlots("asset.deposit",{bank:"a",asset:"b"},[{id:"a",currency:"USD",decimals:2},{id:"b",currency:"EUR",decimals:2}],"INR");
+ const quotes={bank:{nativeMinor:"5100",rate:"90"},asset:{nativeMinor:"4500",rate:"100"}};
+ assert.deepEqual(convertedFields(slots,quotes,2,9000n),{amountMinor:"450000"});
+ assert.throws(()=>convertedFields(slots,quotes,2,8999n));
+ assert.throws(()=>convertedFields(slots,quotes,2,459000n));
+});

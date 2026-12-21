@@ -5,6 +5,8 @@ import {allocate,checkpointAfter,replayUnits,shareByUnits,splitAmount,sum,timeWe
 import {HttpError} from "./http";
 
 export async function calculateSplit(db:Connection, book:string, p:Payload) {
+ if(!(await db.query("select 1 from app.books where id=$1 and kind='partnership'",[book])).rowCount)
+  throw new HttpError(422,"PARTNERSHIP_REQUIRED");
  const to=p.occurredOn;
  if(p.fromOn>to) throw new HttpError(422,"INVALID_PERIOD");
  const rows=async (sql:string,args:unknown[]=[book,to])=>(await db.query(sql,args)).rows;
@@ -43,6 +45,7 @@ export async function calculateSplit(db:Connection, book:string, p:Payload) {
    if(weights.length!==members.length||sum(weights)!==1000000n)throw new HttpError(422,"PERCENTAGES_MUST_TOTAL_100");
  }
  if(p.splitMethod==="units")weights=replay!.units.slice(0,members.length);
+ if(!sum(weights)&&calc.amount!==0n)throw new HttpError(422,"NO_WEIGHTS_CHOOSE_EQUAL_OR_CUSTOM_SHARES");
  const equity=replay?.equity.slice(0,members.length)??capital;
  const gains=equity.map((v,i)=>v-capital[i]);
  const shares=p.splitMethod==="units"?shareByUnits(calc.amount,gains,weights):allocate(calc.amount,weights);

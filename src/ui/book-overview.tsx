@@ -1,7 +1,7 @@
 "use client";
 import {Fragment} from "react";
 import {Rearrange,useOrder} from "./list-order";
-import {ArrowUpRight,ChartNoAxesCombined,CheckCheck,ChevronRight,ClipboardCheck,FilePenLine,Flag,HandCoins,History,Landmark,Layers,Plus,Settings,Target,UsersRound,Wallet,Workflow} from "lucide-react";
+import {ArrowUpRight,ChartNoAxesCombined,CheckCheck,ChevronRight,ClipboardCheck,FilePenLine,ChartPie,Flag,HandCoins,History,Landmark,Layers,Plus,Settings,Target,UsersRound,Wallet,Workflow} from "lucide-react";
 import {decimalAmount,displayMoney,toMinor} from "@/domain/money/format";
 import {api} from "./http";
 import {PurposeForm,useRows} from "./book-panels";
@@ -14,7 +14,7 @@ import {RecordActions} from "./record-actions";
 import {TimelineLink} from "./timeline-link";
 import type {BookData,HomeData} from "./types";
 
-type Navigate=(tab:"add"|"give"|"holdings"|"timeline"|"setup"|"checks"|"approvals"|"loans"|"deals")=>void;
+type Navigate=(tab:"add"|"split"|"holdings"|"timeline"|"setup"|"checks"|"approvals"|"loans"|"deals")=>void;
 type Props={data:BookData;home:HomeData;go:Navigate;done:()=>void;revision:number};
 type Member={id:string;name:string;capital:string;owed:string;contributed:string;withdrawn:string;allocated:string;paid_out:string;contribution_share:string|null};
 
@@ -37,7 +37,7 @@ function Performance({data}:{data:BookData}){
  });
  const [realised,unrealised]=figures;
  const net={label:"Net profit or loss",key:"net",current:realised.current+unrealised.current,all:realised.all+unrealised.all};
- const retained=data.splitChoices.reduce((sum,s)=>s.choice&&BigInt(s.amount_minor)>0n?sum+BigInt(s.amount_minor)-BigInt(s.requested_minor):sum,0n);
+ const retained=data.splitChoices.reduce((sum,s)=>BigInt(s.amount_minor)>0n?sum+BigInt(s.amount_minor)-BigInt(s.requested_minor):sum,0n);
  return <section className="panel performance">
   <h2><ChartNoAxesCombined/>{personal?"Personal performance":"Partnership performance"}</h2>
   <p className="subtle">{period}</p>
@@ -183,10 +183,12 @@ function PartnerCapital({data,revision}:Pick<Props,"data"|"revision">){
   {members.error&&<p role="alert">{members.error}</p>}
   <div className="overview-pair">{rows.map((m,i)=><article key={m.id}>
    <div className="member-name"><span className={"color"+i%4}>{initials(m.name)}</span>
-    <div><h3>{m.name}</h3>{m.contribution_share!==null&&<small>{m.contribution_share}% of contributions</small>}</div>
-    <b>{money(data.book,m.capital)}</b>
+    <div><h3>{m.name}</h3>{m.contribution_share!==null&&<small>{m.contribution_share}% of original contributions</small>}</div>
+    <b>Capital · {money(data.book,m.capital)}</b>
    </div>
-   <dl className="position-list">{([["Contributed","contributed"],["Withdrawn","withdrawn"],["Allocated profit","allocated"],["Paid out","paid_out"],["Reimbursements due","owed"]] as const).map(([label,k])=>
+   <dl className="position-list">
+    <div><dt>Contributions including retained earnings</dt><dd>{money(data.book,BigInt(m.contributed)+BigInt(m.allocated)-BigInt(m.paid_out))}</dd></div>
+    {([["Original contributions","contributed"],["Withdrawn","withdrawn"],["Allocated profit","allocated"],["Paid out","paid_out"],["Reimbursements due","owed"]] as const).map(([label,k])=>
     <div key={k}><dt>{label}</dt><dd>{money(data.book,m[k])}</dd></div>)}</dl>
   </article>)}</div>
  </section>;
@@ -215,8 +217,8 @@ export function BookOverview({data,home,revision,go,done}:Props){
  ]);
  return <div className="book-overview">
   <div className="book-shortcuts">
-   {book.writable&&<><button className="primary" onClick={()=>go("add")}><Plus/>Add entry</button>
-    <button onClick={()=>go("give")}><HandCoins/>Give a loan</button></>}
+   {book.writable&&<button className="primary" onClick={()=>go("add")}><Plus/>Add entry</button>}
+   {book.kind==="partnership"&&<button onClick={()=>go("split")}><ChartPie/>Profit splitting</button>}
    <Rearrange title="overview" list={book.id+":overview"} items={blocks}/>
    <button onClick={()=>go("timeline")}><History/>Timeline</button>
    <button onClick={()=>go("setup")}><Settings/>Setup</button>
