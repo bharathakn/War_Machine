@@ -1,4 +1,5 @@
 "use client";
+import {EditCategory} from "./category-name";
 import {Rearrange} from "./list-order";
 import {Pencil,Trash2,Undo2,Unlink} from "lucide-react";
 import {decimalAmount} from "@/domain/money/format";
@@ -27,6 +28,8 @@ const warnings:Partial<Record<RecordKind,string>>={
 export function RecordActions({data,done,kind,item,restore,back,balance}:ItemProps){
  const {book}=data;
  if(!book.writable||item.mirror||item.can_manage===false)return null;
+ const market=kind==="headings"&&!restore&&data.headings.find(h=>h.id===item.id)?.market;
+ if(market)return <EditCategory data={data} id={market} done={done}/>;
  const noun=nouns[kind],path="books/"+book.id+"/records/"+kind+"/"+item.id;
  const linked=kind==="sections"&&item.real_account_id;
  const action=restore?"restore":"archive",verb=restore?"Restore":"Delete";
@@ -94,7 +97,7 @@ export function RecordManager({data,done}:Props){
    <Rearrange title={title} list={kind==="banks"||kind==="methods"?kind:data.book.id+":"+kind} items={items}/>
    {items.map(item=><div className="record-row" key={item.id}>
     <span>{kind==="deals"?<a href={"/workspace?book="+data.book.id+"&tab=deals&ipo="+item.id}>{item.name}</a>:item.name}
-     <small>{item.type??item.status}</small></span>
+     <small>{item.type==="physical"?data.categoryNames.commodities:item.type??item.status}</small></span>
     <RecordActions data={data} done={done} kind={kind} item={item}/>
    </div>)}
   </details>)}

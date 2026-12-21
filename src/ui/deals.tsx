@@ -1,4 +1,5 @@
 "use client";
+import {EditCategory} from "./category-name";
 import {Rearrange} from "./list-order";
 import {DownloadReport} from "./download-report";
 import {RecordActions} from "./record-actions";
@@ -100,7 +101,7 @@ function ipoAmount(book:BookData["book"],n:bigint){return (n>0n?"+":"")+money(bo
 function IpoDashboard({data,home,done,base}:Props&{home:HomeData;base:string}){
  const profit=ipoProfits(data);
  return <>
-  <div className="book-title"><h1>IPOs</h1><DownloadReport book={data.book.id} report="ipo"/></div>
+  <div className="book-title"><h1>{data.categoryNames.ipo}</h1><EditCategory data={data} done={done} id="ipo"/><DownloadReport book={data.book.id} report="ipo"/></div>
   <div className="ipo-profits"><Summary items={[
    ["IPO partnerships",String(data.deals.length)],["Net profit or loss",ipoAmount(data.book,profit.total)],
    ["Our finalised share",ipoAmount(data.book,profit.ours)],["Partners’ finalised share",ipoAmount(data.book,profit.total-profit.ours)]
@@ -142,13 +143,13 @@ export function Deals({data,home,ipo,revision,done}:Props&{home:HomeData;ipo?:st
  const deal=data.deals.find(d=>d.id===ipo);
  const shared=home.deals.find(d=>"shared-"+d.id===ipo);
  const title=deal?.name??shared?.name??(ipo==="copies"?"Copies for my books":"Partnership unavailable");
- const crumbs:[string,string?][]=[[book.name,"/workspace?book="+book.id+"&tab="+(book.kind==="personal"?"personal":"home")],["IPOs",ipo?base:undefined]];
+ const crumbs:[string,string?][]=[[book.name,"/workspace?book="+book.id+"&tab="+(book.kind==="personal"?"personal":"home")],[data.categoryNames.ipo,ipo?base:undefined]];
  if(ipo)crumbs.push([title]);
  const head=<Crumbs items={crumbs}/>;
  if(!ipo)return <>{head}<IpoDashboard data={data} home={home} done={done} base={base}/></>;
  if(ipo==="copies")return <>{head}<h1>{title}</h1><Linked data={data} home={home} done={done} revision={revision}/></>;
  if(shared)return <>{head}<h1>{title}</h1><SharedDeals deals={[shared]}/></>;
- if(!deal)return <>{head}<h1>{title}</h1><a href={base}>Back to IPOs</a></>;
+ if(!deal)return <>{head}<h1>{title}</h1><a href={base}>Back to {data.categoryNames.ipo}</a></>;
  const scoped={...data,deals:[deal],rounds:data.rounds.filter(r=>r.deal_id===deal.id),
   sides:data.sides.filter(s=>s.deal_id===deal.id),accounts:data.accounts.filter(a=>a.deal_id===deal.id)};
  const root="books/"+book.id+"/";

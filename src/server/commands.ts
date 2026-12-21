@@ -126,6 +126,14 @@ async function preview(db:Connection,book:string,id:string,type:string,p:Payload
 }
 type Preview=Awaited<ReturnType<typeof preview>>;
 export async function makeDraft(db:Connection,user:string,book:string,id:string,type:string,raw:unknown,importRow?:string,linkedId?:string,mirror=false){
+ // Resolve the first loan section under the book lock, in the draft transaction.
+ if(type==="loan.give"&&raw&&typeof raw==="object"&&"loansSection" in raw&&raw.loansSection==="auto"){
+  await db.query("select app.lock_book($1)",[book]);
+  const sections=await db.query("select id from app.sections where book_id=$1 and type='loans' and archived_at is null and currency=(select currency from app.books where id=$1)",[book]);
+  if(sections.rows.length>1)throw new HttpError(409,"REFRESH_AND_SELECT_A_LOAN_SECTION");
+  const section=sections.rows[0]??(await db.query("insert into app.sections(book_id,type,name,currency) select id,'loans','Loans',currency from app.books where id=$1 returning id",[book])).rows[0];
+  raw={...raw,loansSection:section.id};
+ }
  const p=parsePayload(type,raw);
  if(importRow&&linkedId)throw new HttpError(422,"INVALID_SOURCE");
  const sourceKey=importRow?"import:"+importRow:linkedId?"reviewed:"+linkedId:null;

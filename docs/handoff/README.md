@@ -49,7 +49,7 @@ Start on the first day after the last agreed profit settlement. Enter the openin
 
 Open **Cash & Bank → Transfer funds** to record an account transfer. You can swap the source and destination before previewing. Each savings goal follows the combined balance automatically. Holds can be placed, released or forfeited. Each partner can contribute, withdraw capital, receive a profit payout, record a personally funded expense, receive reimbursement or turn a reimbursement into contributed capital. These choices affect different balances. For example, a reimbursable expense leaves the partnership owing the partner until it pays or converts that debt. [Posting logic](../../src/domain/commands/recipes.ts)
 
-Investment deposits and withdrawals record cost separately from market value. A valuation is a dated observation. A sale or withdrawal can realise a gain or loss. Physical holdings also have a unit, an optional custodian and quantities up to eight decimal places. A withdrawal above the available units is rejected. Reversing the withdrawal restores those units. [Physical quantity handling](../../src/server/physical.ts) · [Browser and API cases](../../tests/e2e/workspace.mjs)
+Investment deposits and withdrawals record cost separately from market value. A valuation is a dated observation. A sale or withdrawal can realise a gain or loss. Commodity holdings also have a unit, an optional custodian and quantities up to eight decimal places. A withdrawal above the available units is rejected. Reversing the withdrawal restores those units. [Commodity quantity handling](../../src/server/physical.ts) · [Browser and API cases](../../tests/e2e/workspace.mjs)
 
 In **Setup → Add section**, select the currency on the bank, hold or investment statement. In **Add entry**, select that section and enter the native amount and how much one native unit is worth in the book currency. The preview shows both amounts. An opening investment takes separate quotes for cost and current value. For a withdrawal, enter the proceeds at the transaction rate and the cost released at its recorded rate. The home screen shows foreign cash at recorded cost and identifies the latest holding statement and its rate. Expand a timeline item to inspect its original figures. [Step-by-step example](ENGINEERING.md#native-currency-walkthrough)
 
@@ -168,11 +168,13 @@ For a bank with a balance, first decide whether the money belongs in another acc
 
 ### Record investments
 
+Open any investment category and choose **Edit** beside its title to change its name for this book. Existing balances, accounts and currency defaults stay the same. Use the category cards to open Loans and IPOs. Both shortcuts have been removed from the workspace footer.
+
 | Card | How to use it |
 |---|---|
 | Indian Stock Market and US Stock Market | Open **Add broker**, name the account, confirm its statement currency and save. Open the account to deposit, withdraw, enter a statement value or filter its history. |
 | IPOs | Open **Create partnership**, enter a partner name and save. Select that partner’s card to add or review IPO deals. |
-| Commodities | Add a physical account with a quantity unit and optional holder. Record movements and valuations for that holding. |
+| Commodities | Add a commodity such as digital gold or silver with a quantity unit and optional holder. Record movements and valuations for that holding. |
 | Loans | Add borrowers, give loans, review outstanding amounts, see upcoming dates and record principal and interest. |
 | Cash & Bank | Add accounts, check balances and follow cash movements. Use Add entry for contributions, transfers, income and expenses. |
 

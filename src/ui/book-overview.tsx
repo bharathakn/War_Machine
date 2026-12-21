@@ -128,7 +128,7 @@ function Balances({data,rows,go}:{data:BookData;rows:Holding[];go:Navigate}){
      return <a key={r.id} href={accountUrl(book.id,groupFor(r,data),r.id)} className="balance-account">
       {r.type==="bank"?<Landmark/>:<Layers/>}
       <span><strong>{r.name}</strong>
-       <small>{[r.type,r.holder_name&&"Held by "+r.holder_name,r.quantity!==null&&r.quantity+" "+(r.quantity_unit??"units"),
+       <small>{[r.type==="physical"?data.categoryNames.commodities:r.type,r.holder_name&&"Held by "+r.holder_name,r.quantity!==null&&r.quantity+" "+(r.quantity_unit??"units"),
         r.cost!==null&&"Cost "+money(book,r.cost),r.valued&&"Valued "+day(r.valued),r.estimated&&"Estimated"].filter(Boolean).join(" · ")}</small>
        {r.currency!==book.currency&&<>
         {r.native_balance!==null&&<small>Recorded balance {native(r.native_balance)}</small>}

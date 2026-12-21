@@ -27,3 +27,37 @@ export async function verifyBookScreens({origin,book,A,B,C}){
   }finally{await page.close();}
  }
 }
+
+export async function verifyCategoryNames({origin,book,A,B,C,ok,response}){
+ const page=await A.context.newPage();
+ const base="/api/v1/books/"+book;
+ const url=origin+"/workspace?book="+book+"&tab=";
+ try{
+  await page.goto(url+"market&category=us");
+  await page.getByRole("button",{name:"Edit category"}).click();
+  await page.getByLabel("Category name").fill("US equities");
+  await page.getByRole("button",{name:"Save name"}).click();
+  await page.getByRole("heading",{name:"US equities",exact:true}).waitFor({timeout:5000});
+  await page.getByRole("button",{name:"Add broker"}).click();
+  await page.getByLabel("Broker name").fill("Example broker");
+  assert.equal(await page.getByLabel("Statement currency").inputValue(),"USD");
+  await page.getByRole("button",{name:"Save account"}).click();
+  await page.getByRole("link",{name:/Example broker/}).waitFor({timeout:5000});
+  await page.goto(url+"home");
+  await page.getByRole("link",{name:/US equities/}).waitFor();
+  const nav=page.getByRole("navigation",{name:"Workspace"});
+  assert.equal(await nav.getByRole("button",{name:/^(Loans|IPOs)$/}).count(),0);
+  assert.equal(await nav.getByRole("button").count(),10);
+  for(const name of ["Loans","IPOs","Commodities"]){
+   await page.getByRole("link",{name:new RegExp("^"+name)}).first().click();
+   await page.getByRole("heading",{name,exact:true,level:1}).waitFor({timeout:5000});
+   await page.getByRole("button",{name:"Edit category"}).waitFor();
+   if(name==="Commodities")await page.getByRole("heading",{name:"Assets",exact:true}).waitFor();
+   await page.goto(url+"home");
+  }
+  assert.equal((await ok(B.context,base+"/workspace")).categoryNames.us,"US equities");
+  const personal=(await ok(A.context,"/api/v1/home")).books.find(b=>b.kind==="personal");
+  assert.equal((await ok(A.context,"/api/v1/books/"+personal.id+"/workspace")).categoryNames.us,"US Stock Market");
+  assert.equal((await response(C.context,base+"/category-name","POST",{category:"us",name:"Denied"})).status,404);
+ }finally{await page.close();}
+}

@@ -1,3 +1,4 @@
+import {verifyCategoryNames} from "./screens.mjs";
 import {verifyApplicationCopy,verifyReview} from "./review.mjs";
 import {verifyRecords} from "./records.mjs";
 import {verifyArchive} from "./partnership-archive.mjs";
@@ -479,6 +480,7 @@ try{
  await verifyRecords({A,C,origin,day,ok,response});
  await verifyReview({A,ok,response,day,origin});
  await verifyApplicationCopy({A,C,ok,day,origin});
+ await verifyCategoryNames({origin,book,A,B,C,ok,response});
  for(const job of ["morning","sweep"]){
   const r=await A.context.request.get(origin+"/api/jobs/"+job,{headers:{Authorization:"Bearer synthetic-scheduled-job-key"}});
   assert.equal(r.status(),200,job+" "+await r.text());

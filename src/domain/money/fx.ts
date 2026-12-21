@@ -42,11 +42,13 @@ export function fxSlots(type:string,selected:Record<string,string>,sections:Curr
  return slots;
 }
 
-export function convertedFields(slots:FxSlot[],quotes:FxInput,bookDecimals:number) {
+export function convertedFields(slots:FxSlot[],quotes:FxInput,bookDecimals:number,depositFee=0n) {
  const result:Partial<Record<Field,string>>={};
  for(const slot of slots){
   if(!Object.hasOwn(quotes,slot.key))throw new Error("NATIVE_AMOUNT_AND_RATE_REQUIRED");
-  const amount=convertNative(quotes[slot.key],slot.section.decimals,bookDecimals);
+  const converted=convertNative(quotes[slot.key],slot.section.decimals,bookDecimals);
+  const amount=slot.key==="bank"?String(BigInt(converted)-depositFee):converted;
+  if(slot.key==="bank"&&BigInt(amount)<=0n)throw new Error("BANK_DEBIT_MUST_EXCEED_CHARGES");
   if(result[slot.field]!==undefined&&result[slot.field]!==amount)throw new Error("CONVERTED_AMOUNTS_DIFFER");
   result[slot.field]=amount;
  }

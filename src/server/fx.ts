@@ -10,9 +10,16 @@ const input=z.record(z.string(),z.strictObject({nativeMinor:z.string(),rate:z.st
 export async function applyCurrency(db:Connection,book:string,type:string,p:Payload,recipe:Recipe){
  const ids=[...new Set([...recipe.lines,...recipe.values??[]].map(l=>l.section_id).filter(Boolean))];
  if(!ids.length&&!p.fx)return;
- const {rows:sections}=await db.query(`select s.id,s.currency,c.decimals,b.currency book_currency,bc.decimals book_decimals
+ const {rows:sections}=await db.query(`select s.id,s.type,s.currency,c.decimals,b.currency book_currency,bc.decimals book_decimals
   from app.sections s join app.books b on b.id=s.book_id join app.currencies c on c.code=s.currency
   join app.currencies bc on bc.code=b.currency where s.book_id=$1 and s.id=any($2::uuid[])`,[book,ids]);
+ if(p.tradeCurrency){
+  const asset=sections.find(s=>s.id===p.asset);
+  const currency=(await db.query("select decimals from app.currencies where code=$1",[p.tradeCurrency])).rows[0];
+  if(!currency||asset?.type!=="investment")throw new HttpError(422,"INVALID_BROKER_CURRENCY");
+  asset.currency=p.tradeCurrency;
+  asset.decimals=currency.decimals;
+ }
  if(!sections.length&&!p.fx)return;
  const foreign=sections.filter(s=>s.currency!==s.book_currency);
  if(!foreign.length&&!p.fx)return;
@@ -21,7 +28,7 @@ export async function applyCurrency(db:Connection,book:string,type:string,p:Payl
  const slots=fxSlots(type,selected,sections.map(s=>({id:s.id,currency:s.currency,decimals:s.decimals})),sections[0]?.book_currency);
  const quotes:FxInput=p.fx?input.parse(JSON.parse(p.fx)):{};
  try{
-  const fields=convertedFields(slots,quotes,sections[0]?.book_decimals);
+  const fields=convertedFields(slots,quotes,sections[0]?.book_decimals,type==="asset.deposit"?BigInt(p.feeMinor??0):0n);
   for(const [key,amount] of Object.entries(fields))if(p[key]!==amount)throw new Error("CONVERTED_AMOUNT_MISMATCH");
  }catch(e){throw new HttpError(422,(e as Error).message);}
  for(const slot of slots){

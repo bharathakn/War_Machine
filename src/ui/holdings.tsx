@@ -20,7 +20,7 @@ function HoldingRow({row:r,data,done}:{row:Holding;data:BookData;done:()=>void})
  const native=(n:string)=>displayMoney(n,r.currency,data.currencies.find(c=>c.code===r.currency)!.decimals);
  const asset=r.cost!==null,loan=r.type==="loans",deal=r.type==="deal";
  const valueLabel=asset?"Current value":loan?"Outstanding principal, our share":deal?"Blocked and allotted at cost":"Balance";
- return <article className="holding"><h4>{r.name}</h4><small>{[r.type,r.institution,r.holder_name&&"Held by "+r.holder_name,r.operator_name&&"Operated by "+r.operator_name].filter(Boolean).join(" · ")}</small>
+ return <article className="holding"><h4>{r.name}</h4><small>{[r.type==="physical"?data.categoryNames.commodities:r.type,r.institution,r.holder_name&&"Held by "+r.holder_name,r.operator_name&&"Operated by "+r.operator_name].filter(Boolean).join(" · ")}</small>
   <dl className="holding-figures">
    <div><dt>{asset?"Deposited":loan?"Principal funded":deal?"Cash sent":"Money in"}</dt><dd>{money(r.deposited)}</dd></div>
    <div><dt>{asset?"Withdrawn":loan?"Principal repaid":deal?"Cash received":"Money out"}</dt><dd>{money(r.withdrawn)}</dd></div>

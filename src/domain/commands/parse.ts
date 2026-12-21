@@ -25,6 +25,7 @@ export function parsePayload(type:string, raw:unknown):Payload {
   if (!type.startsWith("loan.")&&!type.startsWith("deal.")&&
       (["bank","hold","asset","valuation"].some(k=>Object.hasOwn(shape,k))||type==="entry.amend"))
     shape.fx=z.string().min(2).max(1800).optional();
+  if(type==="asset.deposit"||type==="asset.withdraw")shape.tradeCurrency=z.string().regex(/^[A-Z]{3}$/).optional();
   if(type==="money.transfer"){
     shape.differenceKind=z.enum(["gain","charge"]).optional();
     shape.differenceMinor=z.string().regex(/^[1-9]\d{0,15}$/).refine(s=>BigInt(s)<=1000000000000000n).optional();

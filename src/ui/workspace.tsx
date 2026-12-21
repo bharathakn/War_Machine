@@ -20,6 +20,7 @@ import {Pencil,Trash2} from "lucide-react";
 import {Crumbs,Summary,Modal,money} from "./ledger-view";
 import {Borrower,Funded} from "./shared-loans";
 import {Entry} from "./entry";
+import {EditCategory} from "./category-name";
 import {PersonalHome,SavedDrafts} from "./personal-home";
 import {Holdings} from "./holdings";
 import {ProfitChoices} from "./profit-choices";
@@ -52,7 +53,7 @@ export function Workspace({initialTab="home",initialBook="",initialFilters="",ca
   paymentMethods:arranged(snapshot.paymentMethods,orders.methods),realAccounts:arranged(snapshot.realAccounts,orders.banks)
  }:null;
  const orderContext={orders,save:(key:string,ids:string[])=>setHome(h=>h&&{...h,orders:{...h.orders,[key]:ids}})};
- const links=()=>nav.map(([t,label,Icon])=><button key={t} aria-current={t===tab?"page":undefined} onClick={()=>{const target=t==="home"?home?.books.find(b=>b.kind==="personal")?.id:undefined;if(target)setId(target);go(t,target??id);}}><Icon size={18}/>{label}</button>);
+ const links=()=>nav.filter(([t])=>t!=="loans"&&t!=="deals").map(([t,label,Icon])=><button key={t} aria-current={t===tab?"page":undefined} onClick={()=>{const target=t==="home"?home?.books.find(b=>b.kind==="personal")?.id:undefined;if(target)setId(target);go(t,target??id);}}><Icon size={18}/>{label}</button>);
  if(!who&&!error)return <main className="desk" aria-busy="true">Loading your dashboard…</main>;
  if(who?.profile&&!error&&(!data||!home))return <main className="desk" aria-busy="true">Loading your books…</main>;
  if(home?.archived.some(b=>b.id===initialBook))return <main className="desk"><h1>Partnership deleted</h1><a href="/workspace">Return to Dashboard</a></main>;
@@ -64,8 +65,9 @@ export function Workspace({initialTab="home",initialBook="",initialFilters="",ca
  }
  return <OrderContext.Provider value={orderContext}><header className="apphead"><Brand/>{who?.profile&&<div className="user-tools"><ProfileMenu name={who.profile.name} edit={()=>go("me")} logout={logout}/></div>}</header>{who&&!who.profile?<div className="authshell"><Onboard done={done}/></div>:<div className="appframe"><main className="work desk">{error&&<div role="alert" className="alert">{error} <button onClick={done}>Retry</button></div>}{!data||!home||!who?.profile?<p aria-live="polite">{error?"Workspace unavailable.":"Loading your books…"}</p>:<>
  {tab==="deals"?<Deals key={id} data={data} home={home} ipo={ipo} revision={revision} done={done}/>:tab==="market"?<Markets key={id} data={data} revision={revision} done={done} category={category} section={section}/>:<>
- <Crumbs items={tab==="home"||tab==="personal"?[[data.book.name]]:[[data.book.name,"/workspace?book="+id+"&tab="+(data.book.kind==="personal"?"personal":"home")],[tab==="give"?"Give a loan":nav.find(n=>n[0]===tab)?.[1]??""]]}/>
- <div className="book-title"><h1>{tab==="home"?data.book.name:tab==="give"?"Give a loan":tab==="personal"?"Personal ledger":nav.find(n=>n[0]===tab)?.[1]}</h1>
+ <Crumbs items={tab==="home"||tab==="personal"?[[data.book.name]]:[[data.book.name,"/workspace?book="+id+"&tab="+(data.book.kind==="personal"?"personal":"home")],[tab==="give"?"Give a loan":tab==="loans"?data.categoryNames.loans:nav.find(n=>n[0]===tab)?.[1]??""]]}/>
+ <div className="book-title"><h1>{tab==="home"?data.book.name:tab==="give"?"Give a loan":tab==="personal"?"Personal ledger":tab==="loans"?data.categoryNames.loans:nav.find(n=>n[0]===tab)?.[1]}</h1>
+ {tab==="loans"&&<EditCategory data={data} done={done} id="loans"/>}
  {tab==="home"&&data.book.role==="admin"&&<Modal label="Rename partnership" trigger={<Pencil/>}>{close=><SubmitForm button="Save name" submit={async d=>{await api("books/"+id,d,"PATCH");close();done();}}>
   <label>Partnership name<input name="name" defaultValue={data.book.name} required maxLength={80}/></label>
  </SubmitForm>}</Modal>}

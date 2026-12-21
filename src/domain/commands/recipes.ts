@@ -37,7 +37,10 @@ export function derive(type:string,p:Payload,commandId:string,outstanding=0n):Re
     case "hold.place":return recipe("hold_place",[hold(amount),cash(-amount)]);
     case "hold.release":return recipe("hold_release",[cash(amount),hold(-amount)]);
     case "hold.forfeit":return recipe("hold_forfeit",[line("spending",amount),hold(-amount)]);
-    case "asset.deposit":return recipe("asset_deposit",[asset(amount),cash(-amount)]);
+    case "asset.deposit":{
+      const fee=BigInt(p.feeMinor??0);
+      return recipe("asset_deposit",[asset(amount),cash(-amount-fee),...(fee?[line("spending",fee)]:[])]);
+    }
     case "asset.withdraw":{const cost=BigInt(p.principalMinor);return recipe("asset_withdrawal",[cash(amount),asset(-cost,-amount),line("investment_gain",cost-amount,{section_id:p.asset})]);}
     case "asset.update_value":return {...recipe("valuation",[]),values:[val]};
     case "loan.give":return recipe("loan_disbursed",[loan(amount),cash(-amount)]);

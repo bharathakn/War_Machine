@@ -1,4 +1,6 @@
 "use client";
+import {EditCategory} from "./category-name";
+import {categoryNames,type CategoryId} from "@/contracts/categories";
 import {Rearrange,useOrder} from "./list-order";
 import {DownloadReport} from "./download-report";
 import {RecordActions,TransactionActions} from "./record-actions";
@@ -35,8 +37,7 @@ export function groupFor(row:Holding,data:BookData){
  if(row.type==="investment"||row.type==="other"){
   const heading=data.headings.find(h=>h.id===row.heading_id);
   const label=(heading?.name??"")+" "+row.name;
-  const market=presets.find(p=>p.type==="investment"&&p.name.toLowerCase()===heading?.name.toLowerCase());
-  if(market)return market.id;
+  if(heading?.market)return heading.market;
   if(heading&&!/^stocks?$/i.test(heading.name))return heading.id;
   if(/\b(us|usa|u\.s\.) stocks?\b/i.test(label))return "us";
   if(/\bindian stocks?\b/i.test(label))return "india";
@@ -58,10 +59,10 @@ export function Markets({data,revision,done,category,section}:Props){
  const root="books/"+book.id;
  const page=useRows<Holding>(root+"/holdings",revision);
  const grouped=Map.groupBy(useOrder(book.id+":sections",page.rows),row=>groupFor(row,data));
- const custom=headings.filter(h=>!presets.some(c=>c.type==="investment"&&c.name.toLowerCase()===h.name.toLowerCase())
+ const custom=headings.filter(h=>!h.market
   &&(grouped.has(h.id)||!page.rows.some(row=>row.heading_id===h.id)))
   .map(h=>({...h,type:"investment",icon:Layers}));
- const groups=useOrder(book.id+":categories",[...presets,...custom,...extra.filter(g=>grouped.has(g.id))]);
+ const groups=useOrder(book.id+":categories",[...presets,...custom,...extra.filter(g=>grouped.has(g.id))].map(g=>({...g,name:data.categoryNames[g.id as CategoryId]??g.name})));
  const current=groups.find(g=>g.id===category);
  const parent="/workspace?tab="+(book.kind==="personal"?"personal":"home")+"&book="+book.id;
  if(page.error)return <p role="alert">{page.error}</p>;
@@ -99,13 +100,13 @@ export function Markets({data,revision,done,category,section}:Props){
   <Crumbs items={crumbs}/>
   <div className="book-title"><h1>{row&&(row.type==="bank"?<span className="symbol broker-symbol"><Landmark/></span>:<BrokerIcon name={row.name}/>)}{row?.name??current.name}</h1>
    {row?<RecordActions data={data} done={done} kind="sections" item={data.sections.find(s=>s.id===row.id)??{id:row.id,name:row.name,type:row.type}} balance={row.amount_minor} back={accountUrl(book.id,category)}/>:
-    headings.filter(h=>h.id===category).map(h=><RecordActions key={h.id} data={data} done={done} kind="headings" item={h} back={parent}/>)}
+    Object.hasOwn(categoryNames,category)?<EditCategory id={category as CategoryId} data={data} done={done}/>:headings.filter(h=>h.id===category).map(h=><RecordActions key={h.id} data={data} done={done} kind="headings" item={h} back={parent}/>)}
    {active.length>0&&<DownloadReport book={book.id} report="accounts" sections={active.map(a=>a.id)}/>}
   </div>
   <Summary items={cash?[["Current balance",money(book,value)],["Money in",money(book,sum(active,"deposited"))],["Money out",money(book,sum(active,"withdrawn"))]]:
     [["Current value",money(book,value)],["Net invested",money(book,net)],["Gain",(gain>0n?"+":"")+money(book,gain)]]}/>
   {row?<Account data={data} row={row} revision={revision} done={done}/>:<>
-   <div className="section-bar"><h2>{stock?"Broker accounts":current.type==="physical"?"Physical assets":"Accounts"}</h2>
+   <div className="section-bar"><h2>{stock?"Broker accounts":current.type==="physical"?"Assets":"Accounts"}</h2>
     <Rearrange title="accounts" list={book.id+":sections"} items={rows}/>
     {book.writable&&current.type==="bank"&&<Transfer data={data} done={done}/>}
     {book.writable&&<NewAccount data={data} category={current} done={done}/>}
@@ -133,7 +134,7 @@ function NewAccount({data,category,done}:{data:BookData;category:Category;done:(
  const heading=data.headings.find(h=>h.id===category.id);
  return <Modal label={market?"Add broker":"Add account"}>{close=><SubmitForm button="Save account" submit={async fields=>{
   await api("books/"+data.book.id+"/sections",{name:fields.name,type:category.type,currency:fields.currency,
-   unit:fields.unit||undefined,holder:fields.holder||undefined,market:market?category.name:undefined,heading:heading?.id});
+   unit:fields.unit||undefined,holder:fields.holder||undefined,market:market?categoryNames[category.id as "us"|"india"]:undefined,heading:heading?.id});
   close();done();
  }}>
   <label>{market?"Broker name":"Account name"}<input name="name" required maxLength={80}/></label>

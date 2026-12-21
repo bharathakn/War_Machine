@@ -1,4 +1,5 @@
 import "server-only";
+import {categoryNames,marketId} from "@/contracts/categories";
 import { z } from "zod";
 import {randomBytes,createHash} from "node:crypto";
 import type {Connection} from "./db";
@@ -102,7 +103,11 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
     and (i.created_by=app.current_user_id() or app.is_admin($1)) order by i.created_at desc`):[];
   // Include names for held cash in reviews without offering system reserves in input fields.
   const cashPurposes=await rows("select id,name,kind as type from app.purposes where book_id=$1 and archived_at is null");
-  return {book:b,cashPurposes,pendingInvitations,deletedRecords:b.writable?await deletedRecords(db,book):[],performance,headings:await rows("select id,name from app.headings where book_id=$1 and archived_at is null order by sort_order,name,id"),splitChoices:b.kind==="partnership"?await splitChoices(db,book):[],currencies,paymentMethods:await paymentMethods(db),realAccounts,valuations,totals,sections,members,purposes,parties,loans,reports,funders,...await dealOptions(db,book)};
+  const names={...categoryNames,...Object.fromEntries((await rows("select category,name from app.category_names where book_id=$1")).map(r=>[r.category,r.name]))};
+  return {book:b,categoryNames:names,cashPurposes,pendingInvitations,deletedRecords:b.writable?await deletedRecords(db,book):[],performance,headings:(await rows("select id,name from app.headings where book_id=$1 and archived_at is null order by sort_order,name,id")).map(h=>{
+   const market=marketId(h.name);
+   return market?{...h,market,name:names[market]}:h;
+  }),splitChoices:b.kind==="partnership"?await splitChoices(db,book):[],currencies,paymentMethods:await paymentMethods(db),realAccounts,valuations,totals,sections,members,purposes,parties,loans,reports,funders,...await dealOptions(db,book)};
  }
  if(get && action==="imports"){
   const before=id.optional().parse(url.searchParams.get("before")??undefined);
@@ -276,6 +281,16 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
   return {saved:true};
  }
  if(["deals","deal-rounds","deal-accounts"].includes(action))return configureDeal(db,book,action,body);
+ if(method==="POST"&&action==="category-name"){
+  const p=z.strictObject({category:z.enum(Object.keys(categoryNames) as [string,...string[]]),name:z.string().trim().min(1).max(60)}).parse(body);
+  const key=p.name.toLowerCase();
+  if(Object.entries(categoryNames).some(([id,n])=>id!==p.category&&n.toLowerCase()===key)||
+     (await rows("select 1 from app.category_names where book_id=$1 and category<>$2 and lower(name)=lower($3)",[book,p.category,p.name])).length||
+     (await rows("select name from app.headings where book_id=$1 and archived_at is null and lower(name)=lower($2)",[book,p.name])).some(h=>marketId(h.name)!==p.category))
+   throw new HttpError(422,"CHOOSE_A_DIFFERENT_CATEGORY_NAME");
+  await db.query("insert into app.category_names(book_id,category,name) values($1,$2,$3) on conflict(book_id,category) do update set name=excluded.name",[book,p.category,p.name]);
+  return {saved:true};
+ }
  if(action==="headings"||path[0]==="headings"&&path.length===2){
   const p=z.strictObject({name:z.string().trim().min(1).max(60)}).parse(body);
   if(action==="headings")return (await rows("insert into app.headings(book_id,name) values($1,$2) returning id,name",[book,p.name]))[0];

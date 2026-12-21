@@ -4,7 +4,7 @@ export const fields = {
   occurredOn:["Date","date"], amountMinor:["Amount","money"], principalMinor:["Principal","zeroMoney"],
   interestMinor:["Interest","zeroMoney"], costMinor:["Cost remaining","zeroMoney"], valueMinor:["Current value","zeroMoney"],
   bank:["Bank or cash account","bank"], otherBank:["Destination account","bank"], purpose:["Purpose","purpose"],
-  otherPurpose:["Destination purpose","purpose"], member:["Partner","member"], asset:["Investment or physical holding","asset"],
+  otherPurpose:["Destination purpose","purpose"], member:["Partner","member"], asset:["Investment or commodity","asset"],
   hold:["Hold account","hold"], treatment:["Paid from personal funds","contribution|owed_back"], direction:["Classification","profit|loss"],
   component:["Waive scheduled component","principal_schedule|interest"],settlement:["Final settlement","yes|no"],reminders:["Borrower reminders","yes|no"],valuation:["Recorded valuation","valuation"],valueAction:["Correction","replace|void"],entry:["Original entry","entry"],correction:["Correction request","id"],round:["IPO round","round"],side:["Collecting or paying side","side"],fromSide:["Sending side","side"],toSide:["Receiving side","side"],fundingSide:["Funding side","side"],fundedBy:["Funding by side","dealFunding"],dealAccount:["Application account","dealAccount"],application:["Application","application"],outcome:["Result","allotted|not_allotted|cancelled"],shares:["Number of shares","quantity"],feeMinor:["Charges","zeroMoney"],profitMinor:["Settlement portion","zeroMoney"],
   note:["Note","text"], verification:["Confidence","verified|estimated"], loan:["Loan","loan"], loansSection:["Loan section","loans"],
@@ -12,7 +12,7 @@ export const fields = {
   ratePpm:["Interest rate (%)","percent"], fixedMinor:["Fixed interest","zeroMoney"],
   style:["Repayment style","free_form|monthly_interest|emi|lump_sum"], method:["EMI method","flat|reducing"],
   months:["Term in months","months"], dueOn:["Due date","date"], agreement:["Create agreement","yes|no"],
-  units:["Physical quantity in the section’s units","physicalQuantity"],paymentMethod:["Borrower payment details","paymentMethod"],closingPayment:["Closing payment","keep_payment|reverse_payment"],closeMode:["Outstanding principal","still_owed|write_off"], planBasis:["Profit to share","realised|realised_unrealised"],
+  units:["Quantity in the section’s units","physicalQuantity"],paymentMethod:["Borrower payment details","paymentMethod"],closingPayment:["Closing payment","keep_payment|reverse_payment"],closeMode:["Outstanding principal","still_owed|write_off"], planBasis:["Profit to share","realised|realised_unrealised"],
   splitMethod:["Split method","equal|contribution|time_amount|units|custom"], fromOn:["Start of period","date"], percentages:["Custom percentages in member order","weights"],
 } as const;
 export type Field = keyof typeof fields;
@@ -37,7 +37,7 @@ export const commands:Record<string,Definition> = {
  "hold.place":{label:"Place money on hold",required:["hold","bank","amountMinor"],optional:["purpose"]},
  "hold.release":{label:"Release a hold",required:["hold","bank","amountMinor"],optional:["purpose"]},
  "hold.forfeit":{label:"Forfeit a hold",required:["hold","amountMinor"]},
- "asset.deposit":{label:"Investment deposit",required:["asset","bank","amountMinor"],optional:["purpose","units"]},
+ "asset.deposit":{label:"Investment deposit",required:["asset","bank","amountMinor"],optional:["purpose","units","feeMinor"]},
  "asset.withdraw":{label:"Investment withdrawal",required:["asset","bank","amountMinor","principalMinor"],optional:["purpose","units"]},
  "asset.correct_value":{label:"Correct a holding valuation",required:["valuation","valueAction","note"],optional:["valueMinor"]},
  "asset.update_value":{label:"Update a holding’s value",required:["asset","valueMinor"],optional:["units"]},
