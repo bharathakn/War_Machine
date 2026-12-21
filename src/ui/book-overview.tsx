@@ -1,7 +1,7 @@
 "use client";
 import {Fragment} from "react";
 import {Rearrange,useOrder} from "./list-order";
-import {ArrowUpRight,ChartNoAxesCombined,CheckCheck,ChevronRight,ClipboardCheck,FilePenLine,ChartPie,Flag,HandCoins,History,Landmark,Layers,Plus,Settings,Target,UsersRound,Wallet,Workflow} from "lucide-react";
+import {ArrowUpRight,ChartNoAxesCombined,CheckCheck,ChevronRight,ClipboardCheck,FilePenLine,Flag,HandCoins,History,Landmark,Layers,Plus,Settings,Target,UsersRound,Wallet,Workflow} from "lucide-react";
 import {decimalAmount,displayMoney,toMinor} from "@/domain/money/format";
 import {api} from "./http";
 import {PurposeForm,useRows} from "./book-panels";
@@ -14,7 +14,7 @@ import {RecordActions} from "./record-actions";
 import {TimelineLink} from "./timeline-link";
 import type {BookData,HomeData} from "./types";
 
-type Navigate=(tab:"add"|"split"|"holdings"|"timeline"|"setup"|"checks"|"approvals"|"loans"|"deals")=>void;
+type Navigate=(tab:"add"|"holdings"|"timeline"|"setup"|"checks"|"approvals"|"loans"|"deals")=>void;
 type Props={data:BookData;home:HomeData;go:Navigate;done:()=>void;revision:number};
 type Member={id:string;name:string;capital:string;owed:string;contributed:string;withdrawn:string;allocated:string;paid_out:string;contribution_share:string|null};
 
@@ -175,6 +175,34 @@ function FinanceActivity({data,rows,go}:{data:BookData;rows:Holding[];go:Navigat
  </div>;
 }
 
+type CapitalChange={id:string;day:string;account:string;amount:string;balance:string;reversal:boolean;note:string|null;reason:string|null};
+function CapitalHistory({data,member,revision}:{data:BookData;member:Member;revision:number}){
+ const {book}=data;
+ const history=useRows<CapitalChange>("books/"+book.id+"/capital-history?member="+member.id,revision);
+ if(history.error)return <p role="alert">{history.error}</p>;
+ if(!history.path)return <p role="status">Loading capital history…</p>;
+ if(!history.rows.length)return <p>No capital changes recorded yet.</p>;
+ return <>
+  <div className="capital-total">Current capital <strong>{money(book,history.rows[0].balance)}</strong></div>
+  <ol className="capital-history">{history.rows.map(row=>{
+   const amount=BigInt(row.amount);
+   const labels:Record<string,string>={
+    capital_contribution:"Contribution",capital_withdrawal:"Withdrawal",capital_payout:"Profit payout",
+    capital_allocation:(row.reversal?-amount:amount)<0n?"Loss allocation":"Profit allocation"
+   };
+   return <li key={row.id+row.account}>
+    <div><strong>{row.reversal?"Reversal · ":""}{labels[row.account]??"Capital change"}</strong>
+     <small>{day(row.day)}</small>
+     {(row.reason||row.note)&&<small>{row.reason||row.note}</small>}
+    </div>
+    <div><strong className={tone(amount)}>{amount>0n?"+":""}{money(book,amount)}</strong>
+     <small>Balance {money(book,row.balance)}</small>
+    </div>
+   </li>;
+  })}</ol>
+ </>;
+}
+
 function PartnerCapital({data,revision}:Pick<Props,"data"|"revision">){
  const members=useRows<Member>("books/"+data.book.id+"/member-balances",revision);
  const rows=useOrder(data.book.id+":members",members.rows);
@@ -190,6 +218,9 @@ function PartnerCapital({data,revision}:Pick<Props,"data"|"revision">){
     <div><dt>Contributions including retained earnings</dt><dd>{money(data.book,BigInt(m.contributed)+BigInt(m.allocated)-BigInt(m.paid_out))}</dd></div>
     {([["Original contributions","contributed"],["Withdrawn","withdrawn"],["Allocated profit","allocated"],["Paid out","paid_out"],["Reimbursements due","owed"]] as const).map(([label,k])=>
     <div key={k}><dt>{label}</dt><dd>{money(data.book,m[k])}</dd></div>)}</dl>
+   <Modal label={m.name+" · Capital history"} trigger={<><History size={16}/>View capital history<ChevronRight size={16}/></>}>
+    {()=><CapitalHistory data={data} member={m} revision={revision}/>}
+   </Modal>
   </article>)}</div>
  </section>;
 }
@@ -218,7 +249,6 @@ export function BookOverview({data,home,revision,go,done}:Props){
  return <div className="book-overview">
   <div className="book-shortcuts">
    {book.writable&&<button className="primary" onClick={()=>go("add")}><Plus/>Add entry</button>}
-   {book.kind==="partnership"&&<button onClick={()=>go("split")}><ChartPie/>Profit splitting</button>}
    <Rearrange title="overview" list={book.id+":overview"} items={blocks}/>
    <button onClick={()=>go("timeline")}><History/>Timeline</button>
    <button onClick={()=>go("setup")}><Settings/>Setup</button>

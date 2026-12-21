@@ -24,7 +24,7 @@ import {EditCategory} from "./category-name";
 import {PersonalHome,SavedDrafts} from "./personal-home";
 import {Holdings} from "./holdings";
 import {ProfitSplitting} from "./profit-splitting";
-import {ProfitChoices} from "./profit-choices";
+import {ProfitLink} from "./profit-choices";
 import {BookOverview} from "./book-overview";
 import {AuditHistory} from "./audit-history";
 import {Issues,Setup,Timeline,CheckBook,Partnership,Approvals,useRows} from "./book-panels";
@@ -96,8 +96,8 @@ export function Workspace({initialTab="home",initialBook="",initialFilters="",ca
   {data.book.kind==="personal"&&<PersonalHome home={home} open={(book,t)=>{setId(book);go(t,book);}} done={done}/>}
   <Markets key={"categories"+id} data={data} done={done} revision={revision}/>
   <BookOverview key={"dashboard"+id} data={data} home={home} done={done} go={go} revision={revision}/>
-  <ProfitChoices key={"choices"+id} data={data} done={done}/>
   <Timeline compact done={done} key={"recent"+id} data={data} revision={revision}/>
+  <ProfitLink data={data} open={()=>go("split")}/>
   <section className="panel book-export"><h2>Export this book</h2><div className="actions"><a className="button" href={"/api/v1/books/"+id+"/export?format=xlsx"}>Excel workbook</a><a className="button" href={"/api/v1/books/"+id+"/export?format=csv"}>CSV archive</a></div></section>
  </>}
  {tab==="split"&&<ProfitSplitting key={id} data={data} done={done}/>}

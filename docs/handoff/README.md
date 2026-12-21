@@ -182,12 +182,12 @@ Open any investment category and choose **Edit** beside its title to change its 
 
 ### Split partnership profit
 
-1. In a partnership, choose **Profit splitting** beside **Add entry**. The period begins on the opening date or the day after the last recorded split.
+1. In a partnership, choose **Profit splitting** directly above **Export this book**. The period begins on the opening date or the day after the last recorded split.
 2. Select **Financial year** (April to March), **Calendar year** or **Custom closing date**. If the year has yet to close, the preview runs through today. Wait until year end to record a full annual split.
 3. Choose realised results only or include unrealised gains and losses. Select equal shares, cash contributions, time and amount, units or custom percentages. Custom shares must total 100%.
 4. Choose **Preview split**. Check the dates, earlier corrections, result, member amounts and changes in capital. A loss reduces capital. Choose **Submit for approval** after reviewing the details.
 5. In **Approvals**, the other partners review and approve. Choose **Record approved entry** to post the split and lock the period. Check **Partner capital** for original contributions, allocated earnings and the combined amount. Recording profit leaves bank balances unchanged.
-6. Use **Allocated profit** for the history or to request a payout. The share stays in capital until paid. The ledger records it as allocated profit so cash contributions and profit stay separately identifiable.
+6. On the Profit splitting page, expand a period under **Split history** to see the allocation or to request a payout. The share stays in capital until paid. The ledger records it as allocated profit so cash contributions and profit stay separately identifiable.
 
 ### Check a broker statement
 
@@ -201,3 +201,5 @@ The app tracks each broker account manually as described in [the product plan](.
 ### Give a loan
 
 Open **Loans → Add borrower** and follow **Give this borrower a loan** to preselect the new person. For existing borrowers use **Give a loan**. Select the funding account and loan terms. The loan section groups the book’s lending records. Previewing the first loan creates a Loans section if needed. A single section is selected automatically. Choose one if several exist. Select either a percentage basis or a fixed interest basis to see the matching input. Review before confirming. The borrower list shows one row per loan so different agreements and schedules remain separate. Expand a row for the original amount, received interest, overdue amount and payment action. Co-funded loans show the full balance due from the borrower on the Loans page and the partnership-funded share on its category card.
+
+Under **Partner capital**, click a partner’s card for dated contributions, allocations, withdrawals, payouts and reversals with a running balance. Reimbursements are separate from capital.

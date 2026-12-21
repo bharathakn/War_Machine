@@ -29,6 +29,16 @@ export async function verifySplitBroker({A,B,ok,day,origin}){
   }
  }
  try{
+  await post("/commands",{id:crypto.randomUUID(),type:"member.contribute",version:1,payload:{occurredOn:day,bank,member,amountMinor:"20000"}});
+  await page.goto(root+"&tab=add");
+  await page.locator("details").filter({hasText:"Confirm saved draft"}).locator("summary").first().click();
+  await layout("draft-actions");
+  for(const action of ["Edit draft","Delete draft"]){
+   await button(action).click();
+   const dialog=page.getByRole("dialog",{name:action});
+   await dialog.waitFor();
+   await dialog.getByRole("button",{name:"Close",exact:true}).click();
+  }
   await page.goto(root+"&tab=market&category=us&section="+asset);
   await button("Record deposit").click();
   await field("occurredOn").fill(day);
@@ -69,6 +79,7 @@ export async function verifySplitBroker({A,B,ok,day,origin}){
   assert.equal((await get()).loans.length,1);
   await record("money.income",{bank,amountMinor:"110000",note:"Sample income"});
   await page.goto(root);
+  await page.locator(".profit-history + .book-export").waitFor();
   await button("Profit splitting").click();
   await page.getByLabel("Split period").selectOption("calendar");
   await layout("profit");
@@ -86,6 +97,21 @@ export async function verifySplitBroker({A,B,ok,day,origin}){
   assert.equal(after.totals.free_cash,"570000");
   await page.reload();
   await page.getByText(/All periods through/).waitFor();
+  await page.goto(root);
+  await page.locator(".profit-history + .book-export").waitFor();
+  assert.equal(await page.locator(".split-record").count(),0);
+  await page.locator(".partner-capital article").filter({hasText:"₹10,500"}).getByRole("button", {name:/Capital history/}).click();
+  const changes=page.locator(".capital-history li");
+  await changes.first().waitFor();
+  assert.equal(await changes.count(),2);
+  assert.match(await changes.first().innerText(),/Profit allocation[\s\S]*₹500[\s\S]*₹10,500/);
+  assert.match(await changes.last().innerText(),/Contribution[\s\S]*₹10,000/);
+  await layout("capital-history");
+  await page.keyboard.press("Escape");
+  await button("Profit splitting").click();
+  await page.locator(".split-record summary").filter({hasText:"Equal shares"}).click();
+  assert.equal(await page.locator(".split-record article").count(),2);
+  await layout("split-history");
   console.log("Multi-currency broker, fees, first loan and approved capital split passed");
  }catch(error){console.error((await page.locator("main").innerText()).slice(0,1200));throw error;}
  finally{await page.close();}

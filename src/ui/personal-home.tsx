@@ -1,8 +1,8 @@
 "use client";
 import {useState} from "react";
-import {ChartPie,ListChecks,CheckCircle2} from "lucide-react";
+import {ChartPie,Pencil,Trash2,ListChecks,CheckCircle2} from "lucide-react";
 import {useRows} from "./book-panels";
-import {Modal,money} from "./ledger-view";
+import {Modal,money,day} from "./ledger-view";
 import {SubmitForm} from "./forms";
 import {Review,Entry,draftFields} from "./entry";
 import {api} from "./http";
@@ -10,7 +10,7 @@ import type {BookData,HomeData,Preview} from "./types";
 
 const tasks={
  draft:["Saved drafts","add"],vote:["Votes waiting","approvals"],report:["Payment reports","loans"],
- overdue:["Overdue loans","loans"],issue:["Assigned issues","checks"],allocation:["Profit choices","home"],
+ overdue:["Overdue loans","loans"],issue:["Assigned issues","checks"],allocation:["Profit choices","split"],
  dealOffer:["IPO copies to review","deals"],loanOffer:["Loan copies to review","loans"]
 } as const;
 type Destination=typeof tasks[keyof typeof tasks][1]|"partnerships";
@@ -61,18 +61,19 @@ export function SavedDrafts({data,revision,done}:{data:BookData;revision:number;
  const {rows,error}=useRows<{id:string;type:string;payload:Record<string,string>|null;preview:Preview;preview_hash:string}>(root+"/my-drafts?offset="+offset,revision);
  if(!rows.length&&!offset&&!message&&!error)return null;
  return <section className="panel"><h2>Saved drafts</h2>{error&&<p role="alert">{error}</p>}
-  {rows.map(d=><details key={d.id}><summary>{d.preview.title} · {d.preview.details.occurredOn}</summary><Review preview={d.preview} data={data}/>
-   <button disabled={busy} onClick={async()=>{setBusy(true);try{
+  {rows.map(d=><details key={d.id}><summary>{d.preview.title} · {day(d.preview.details.occurredOn)}</summary><Review preview={d.preview} data={data}/>
+   <div className="actions record-actions">
+   <button className="primary" disabled={busy} onClick={async()=>{setBusy(true);try{
     const r=await api<{status:string}>(root+"/commands/"+d.id+"/confirm",{previewHash:d.preview_hash});
     setMessage(r.status==="posted"?"Entry posted.":"Sent for approval.");page(0);
    }catch(e){setMessage((e as Error).message);}finally{setBusy(false);done();}}}>Confirm saved draft</button>
-   {d.payload&&<Modal onDismiss={done} label="Edit draft" trigger="Edit draft">{close=>
+   {d.payload&&<Modal onDismiss={done} label="Edit draft" trigger={<><Pencil/>Edit draft</>}>{close=>
     <><p>Previewing your changes replaces the saved draft. Confirm separately to post it.</p>
      <Entry data={data} locked editDraft={d.id} initial={d.type} preset={draftFields(d.payload!,data.book.decimals)} done={()=>{close();done();}}/>
     </>}</Modal>}
-   <Modal label="Delete draft" trigger="Delete draft">{close=><SubmitForm button="Delete draft" submit={()=>api(root+"/my-drafts/"+d.id+"/discard",{})} after={()=>{close();page(0);done();}}>
+   <Modal label="Delete draft" trigger={<><Trash2/>Delete draft</>}>{close=><SubmitForm button="Delete draft" submit={()=>api(root+"/my-drafts/"+d.id+"/discard",{})} after={()=>{close();page(0);done();}}>
     <p>Discard the draft for {d.preview.title}? No money has been posted.</p><button type="button" onClick={close}>Cancel</button>
-   </SubmitForm>}</Modal></details>)}
+   </SubmitForm>}</Modal></div></details>)}
   <div className="actions">{offset>0&&<button onClick={()=>page(offset-25)}>Newer drafts</button>}{rows.length===25&&<button onClick={()=>page(offset+25)}>Older drafts</button>}</div>
   <p role="status">{message}</p></section>;
 }

@@ -158,6 +158,19 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
  }
  if(get && action==="checks")return rows("select c.id,s.name,c.as_of::text,c.result,c.expected_minor,c.actual_minor,c.difference_minor from app.checks c join app.sections s on s.id=c.section_id where c.book_id=$1 order by checked_at desc limit 50");
  if(get && action==="issues")return rows("select id,title,kind,status,amount_minor,created_at from app.issues where book_id=$1 order by created_at desc limit 50");
+ if(get && action==="capital-history" && b.kind==="partnership"){
+  // Mirror member_capital, including signed reversals. Reimbursements are separate liabilities.
+  return rows(`with movements as (
+    select e.id,e.occurred_on,e.seq,e.note,e.reason,e.reverses_entry_id is not null as reversal,
+           l.account,-sum(l.amount_minor) as change_minor
+    from app.entry_lines l join app.entries e on e.book_id=l.book_id and e.id=l.entry_id
+    where l.book_id=$1 and l.member_id=$2 and l.account like 'capital%'
+    group by e.id,e.occurred_on,e.seq,e.note,e.reason,e.reverses_entry_id,l.account
+   )
+   select id,occurred_on::text as day,note,reason,reversal,account,change_minor::text as amount,
+          (sum(change_minor) over(order by occurred_on,seq,account))::text as balance
+   from movements order by occurred_on desc,seq desc,account desc`,[book,id.parse(url.searchParams.get("member"))]);
+ }
  if(get && action==="member-balances")return rows("select p.member_id id,p.full_name name,coalesce(c.capital,0)::text capital,coalesce(c.owed_to_member,0)::text owed,coalesce(c.contributed,0)::text contributed,coalesce(c.withdrawn,0)::text withdrawn,coalesce(c.allocated,0)::text allocated,coalesce(c.paid_out,0)::text paid_out,round(100*c.contributed/nullif(sum(c.contributed) over(),0),2)::text contribution_share from app.book_people($1) p left join app.member_capital($1) c on c.member_id=p.member_id order by p.joined_at,p.member_id");
  if(get && action==="holdings")return holdings(db,book);
  const targetMinor=z.string().regex(/^\d{1,16}$/).nullable();

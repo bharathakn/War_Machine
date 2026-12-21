@@ -19,7 +19,8 @@ export async function verifyPayout({A,B,C,base,book,day,bank,origin,ok,response,
  assert(start.performance.start>day);
  assert.equal(start.performance.realised,start.totals.realised);
  await profitRow.getByRole("cell",{name:"₹0.00",exact:true}).waitFor();
- const panel=A.page.locator("section").filter({has:A.page.getByRole("heading",{name:"Allocated profit"})}).last();
+ await A.page.getByRole("button",{name:"Profit splitting",exact:true}).click();
+ const panel=A.page.locator("section").filter({has:A.page.getByRole("heading",{name:/Split history/})}).last();
  await panel.locator("summary").first().click();
  await panel.getByLabel("My choice").selectOption("withdraw");
  await panel.getByLabel(/Total to withdraw/).fill("100");

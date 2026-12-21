@@ -5,9 +5,9 @@ import type {Line} from "@/domain/commands/recipes";
 import {HttpError} from "./http";
 
 export async function splitChoices(db:Connection,book:string){
- return (await db.query(`select s.split_id,s.member_id,p.full_name as name,s.from_on::text,s.to_on::text,s.amount_minor,
+ return (await db.query(`select s.split_id,s.member_id,h.method,h.basis,p.full_name as name,s.from_on::text,s.to_on::text,s.amount_minor,
    s.choice,s.requested_minor,s.paid_minor,greatest(0,least(s.requested_minor-s.paid_minor,c.allocated-c.paid_out)) as available_minor
-   from app.split_choices s join app.book_people($1) p on p.member_id=s.member_id
+   from app.split_choices s join app.profit_splits h on h.id=s.split_id and h.book_id=s.book_id join app.book_people($1) p on p.member_id=s.member_id
    left join app.member_capital($1) c on c.member_id=s.member_id
    where s.book_id=$1 order by s.to_on desc,p.joined_at,s.member_id`,[book])).rows;
 }
