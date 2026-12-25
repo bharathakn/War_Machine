@@ -1,3 +1,4 @@
+import {verifyStarting} from "./starting.mjs";
 import {verifySplitBroker} from "./split-broker.mjs";
 import {verifyCategoryNames} from "./screens.mjs";
 import {verifyApplicationCopy,verifyReview} from "./review.mjs";
@@ -484,6 +485,7 @@ try{
  await verifyApplicationCopy({A,C,ok,day,origin});
  await verifyCategoryNames({origin,book,A,B,C,ok,response});
  await verifySplitBroker({A,B,ok,day,origin});
+ await verifyStarting({A,B,C,ok,response,day,origin});
  for(const job of ["morning","sweep"]){
   const r=await A.context.request.get(origin+"/api/jobs/"+job,{headers:{Authorization:"Bearer synthetic-scheduled-job-key"}});
   assert.equal(r.status(),200,job+" "+await r.text());

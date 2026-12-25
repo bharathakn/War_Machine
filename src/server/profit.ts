@@ -14,13 +14,17 @@ export async function calculateSplit(db:Connection, book:string, p:Payload) {
  const prior=(await rows("select id,to_on::text,as_of_seq,carried_after from app.profit_splits where book_id=$1 and status='locked' order by to_on desc limit 1",[book]))[0];
  if(prior && p.fromOn<=prior.to_on)throw new HttpError(422,"PERIOD_OVERLAP");
  if(BigInt(totals.opening_difference)!==0n)throw new HttpError(422,"OPENING_UNRESOLVED");
- const members=(await rows("select id from app.book_members where book_id=$1 and status='active' and role in ('admin','member') and (joined_at at time zone (select time_zone from app.books where id=$1))::date <= $2 order by joined_at,id")).map(r=>String(r.id));
+ const members=(await rows(`select m.id from app.book_members m where m.book_id=$1 and m.status='active' and m.role in ('admin','member')
+  and ((m.joined_at at time zone (select time_zone from app.books where id=$1))::date <= $2 or exists(
+   select from app.commands c where c.book_id=$1 and c.type='position.start' and c.status='posted'
+   and c.payload#>'{position,rows}' @> jsonb_build_array(jsonb_build_object('kind','capital','member',m.id))))
+  order by m.joined_at,m.id`)).map(r=>String(r.id));
  if(!members.length)throw new HttpError(422,"NO_PARTICIPANTS");
- const positions=await rows("select id,seq,occurred_on::text as day,reverses_entry_id from app.entries where book_id=$1 and occurred_on <= $2 order by seq");
+ const positions=await rows("select id,seq,occurred_on::text as day,reverses_entry_id,command_id in (select id from app.commands where book_id=$1 and type='position.start') as opening from app.entries where book_id=$1 and occurred_on <= $2 order by seq");
  const lines=await rows("select l.entry_id,l.account,l.amount_minor,l.member_id,l.section_id,l.value_delta from app.entry_lines l join app.entries e on e.id=l.entry_id where l.book_id=$1 and e.occurred_on <= $2 order by l.entry_id,l.line_no");
  const grouped=new Map<string,typeof lines>();
  for(const l of lines){const list=grouped.get(l.entry_id)??[];list.push(l);grouped.set(l.entry_id,list);}
- const entries=positions.map(e=>({id:e.id,seq:Number(e.seq),on:e.day,reverses:e.reverses_entry_id,lines:(grouped.get(e.id)??[]).map(l=>({account:l.account,amount:BigInt(l.amount_minor),member:l.member_id,section:l.section_id,valueDelta:BigInt(l.value_delta??0)}))}));
+ const entries=positions.map(e=>({opening:e.opening,id:e.id,seq:Number(e.seq),on:e.day,reverses:e.reverses_entry_id,lines:(grouped.get(e.id)??[]).map(l=>({account:l.account,amount:BigInt(l.amount_minor),member:l.member_id,section:l.section_id,valueDelta:BigInt(l.value_delta??0)}))}));
  const values=(await rows("select id,section_id,as_of::text,position_seq,value_minor,supersedes_id from app.valuations where book_id=$1 and as_of <= $2")).map(v=>({id:v.id,section:v.section_id,on:v.as_of,position:Number(v.position_seq),value:v.value_minor===null?null:BigInt(v.value_minor),supersedes:v.supersedes_id}));
  const classes=new Map<string,string>((await rows("select code,class from app.account_codes",[])).map(r=>[r.code,r.class]));
  const checkpoints=prior?await rows("select member_id, (units_after*1000000000000)::numeric(38,0)::text as units from app.profit_split_shares where split_id=$1",[prior.id]):[];

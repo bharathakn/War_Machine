@@ -34,6 +34,8 @@ const extra=[
 ];
 type Category=typeof presets[number];
 export function groupFor(row:Holding,data:BookData){
+ if(row.type==="ipo_carry")return "ipo";
+ if(row.type==="debt"||row.type==="claim")return "loans";
  if(row.type==="investment"||row.type==="other"){
   const heading=data.headings.find(h=>h.id===row.heading_id);
   const label=(heading?.name??"")+" "+row.name;

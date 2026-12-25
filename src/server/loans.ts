@@ -6,12 +6,14 @@ import {schedule,addMonths} from "@/domain/money/engine.mjs";
 import {saveFunding} from "./funding";
 import {HttpError} from "./http";
 
-export async function createLoan(db:Connection,book:string,id:string,p:Payload) {
+export async function createLoan(db:Connection,book:string,id:string,p:Payload,disbursedOn?:string) {
+ // An opening balance posts on the book start date. An existing loan can have an earlier schedule.
+ if(p.originalOn)p={...p,occurredOn:p.originalOn};
  const principal=BigInt(p.amountMinor);
  if(p.style==="emi" && p.dueOn && p.dueOn!==addMonths(p.occurredOn,Number(p.months))) throw new HttpError(422,"DUE_DATE_MISMATCH");
  const terms={effectiveOn:p.occurredOn,principal,basis:p.basis,style:p.style,method:p.method,termMonths:Number(p.months)||undefined,dueOn:p.dueOn,ratePpm:Number(p.ratePpm)||0,fixed:BigInt(p.fixedMinor??0)};
  const dates=schedule(terms);
- await db.query("insert into app.loans(id,book_id,section_id,borrower_party_id,manager_member_id,principal_minor,disbursed_on,next_due_on,reminders_on) values($1,$2,$3,$4,$5,$6,$7,$8,$9)",[id,book,p.loansSection,p.borrower,p.member,p.amountMinor,p.occurredOn,dates[0]?.on,p.reminders==="yes"]);
+ await db.query("insert into app.loans(id,book_id,section_id,borrower_party_id,manager_member_id,principal_minor,disbursed_on,next_due_on,reminders_on) values($1,$2,$3,$4,$5,$6,$7,$8,$9)",[id,book,p.loansSection,p.borrower,p.member,p.amountMinor,disbursedOn||p.occurredOn,dates[0]?.on,p.reminders==="yes"]);
  await saveTerms(db,book,id,p,1);
  await saveFunding(db,id,book,p);
 }

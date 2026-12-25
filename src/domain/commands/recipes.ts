@@ -27,6 +27,16 @@ export function derive(type:string,p:Payload,commandId:string,outstanding=0n):Re
     case "member.out_of_pocket":return recipe("out_of_pocket",[line("spending",amount),stake(p.treatment==="owed_back"?"member_payable":"capital_contribution",-amount)]);
     case "member.reimburse":return recipe("reimbursement",[stake("member_payable",amount),cash(-amount)]);
     case "member.owed_to_contribution":return recipe("reimbursement",[stake("member_payable",amount),stake("capital_contribution",-amount)]);
+    case "debt.draw":return recipe("debt_draw",[cash(amount),line("external_debt",-amount,{section_id:p.debt})]);
+    case "debt.repay":{
+      const interest=BigInt(p.interestMinor??0);
+      return recipe("debt_repay",[cash(-amount-interest),line("external_debt",amount,{section_id:p.debt}),line("spending",interest)]);
+    }
+    case "claim.collect":return recipe("claim_collect",[cash(amount),line("opening_claim",-amount,{section_id:p.claim})]);
+    case "ipo.collect":{
+      const proceeds=BigInt(p.proceedsMinor);
+      return recipe("ipo_collect",[cash(proceeds),line("opening_ipo",-amount,{section_id:p.ipoCarry}),line(proceeds>=amount?"other_income":"spending",amount-proceeds)]);
+    }
     case "money.transfer":case "money.change_purpose":{
       const target=type==="money.transfer"?p.otherBank:p.bank;
       if(target===p.bank && p.otherPurpose===p.purpose)throw new Error("SAME_DESTINATION");

@@ -23,13 +23,39 @@ type Split=Awaited<ReturnType<typeof calculateSplit>>;
 async function preview(db:Connection,book:string,id:string,type:string,p:Payload){
  const {rows:[b]}=await db.query("select start_date::text,(select max(to_on)::text from app.profit_splits where book_id=$1 and status='locked') as locked,app.book_today(id)::text as today from app.books where id=$1",[book]);
  if(!b?.start_date)throw new HttpError(422,"START_DATE_REQUIRED");
+ if(type==="loan.give"&&p.occurredOn<b.start_date)throw new HttpError(422,"LOAN_PREDATES_BOOK_USE_OPENING_LOAN_PRINCIPAL");
+ if(type==="loan.give"&&p.occurredOn>b.today)throw new HttpError(422,"LENDING_DATE_CANNOT_BE_IN_THE_FUTURE");
+ if(p.originalOn&&p.originalOn>p.occurredOn)throw new HttpError(422,"ORIGINAL_LENDING_DATE_MUST_BE_ON_OR_BEFORE_OPENING");
  if(p.occurredOn<b.start_date || p.occurredOn>b.today)throw new HttpError(422,"DATE_OUTSIDE_BOOK");
  if(p.fromOn&&p.fromOn<b.start_date)throw new HttpError(422,"DATE_OUTSIDE_BOOK");
  if(type.startsWith("setup.opening") && p.occurredOn!==b.start_date)throw new HttpError(422,"USE_START_DATE");
+ if(type==="setup.classify_difference"){
+  const {rows:[t]}=await db.query("select opening_difference from app.book_totals($1)",[book]);
+  const gap=BigInt(t.opening_difference);
+  if(!gap||p.direction!==(gap>0n?"profit":"loss")||BigInt(p.amountMinor)>(gap<0n?-gap:gap))
+   throw new HttpError(422,"CHECK_THE_DIRECTION_AND_REMAINING_OPENING_DIFFERENCE");
+ }
  if(p.borrower&&!(await db.query("select 1 from app.parties where book_id=$1 and id=$2 and archived_at is null",[book,p.borrower])).rowCount)
   throw new HttpError(422,"BORROWER_UNAVAILABLE");
  if(p.loansSection&&!(await db.query("select 1 from app.sections where book_id=$1 and id=$2 and type='loans' and archived_at is null",[book,p.loansSection])).rowCount)
   throw new HttpError(422,"LOAN_SECTION_UNAVAILABLE");
+ if(p.debt||p.claim||p.ipoCarry){
+  const section=p.debt||p.claim||p.ipoCarry;
+  const kind=p.debt?"debt":p.claim?"claim":"ipo_carry";
+  const {rows:[valid]}=await db.query(`select s.id from app.sections s join app.books b on b.id=s.book_id
+   join app.sections bank on bank.book_id=s.book_id and bank.type='bank' and bank.currency=b.currency and bank.archived_at is null
+   where s.book_id=$1 and s.id=$2 and s.type=$3 and s.archived_at is null and bank.id=$4`,[book,section,kind,p.bank]);
+  if(!valid)throw new HttpError(422,"CHOOSE_AN_ACTIVE_ACCOUNT_IN_BOOK_CURRENCY");
+  if(type!=="debt.draw"){
+   const {rows:[available]}=await db.query(`with daily as (
+     select greatest(e.occurred_on,$3::date) as effective_date,sum(l.amount_minor) as change
+     from app.entry_lines l join app.entries e on l.entry_id=e.id where l.book_id=$1 and l.section_id=$2 and l.account=$4
+     group by 1 union all select $3::date,0
+    ) select min(balance) amount from (select sum(change) over(order by effective_date)*$5::int balance from daily) running`,
+    [book,section,p.occurredOn,p.debt?"external_debt":p.claim?"opening_claim":"opening_ipo",p.debt?-1:1]);
+   if(BigInt(p.amountMinor)>BigInt(available.amount))throw new HttpError(422,"EXCEEDS_OUTSTANDING_BALANCE");
+  }
+ }
  if(type==="money.transfer"){
   if(p.bank===p.otherBank)throw new HttpError(422,"CHOOSE_TWO_DIFFERENT_ACCOUNTS");
   const banks=await db.query("select id from app.sections where book_id=$1 and id=any($2::uuid[]) and type='bank' and archived_at is null",[book,[p.bank,p.otherBank]]);
@@ -103,7 +129,7 @@ async function preview(db:Connection,book:string,id:string,type:string,p:Payload
   change.amount+=BigInt(l.amount_minor);cashChanges.set(key,change);
  }
  // Check net changes, including both legs when a transfer is amended.
- if(effects.some(l=>l.kind==="transfer")){
+ if(type==="debt.repay"||effects.some(l=>l.kind==="transfer")){
   const available=await ipoBanks(db,book,p.occurredOn);
   for(const change of cashChanges.values()){
    if(change.purpose||change.amount>=0n)continue;
@@ -127,7 +153,7 @@ async function preview(db:Connection,book:string,id:string,type:string,p:Payload
 type Preview=Awaited<ReturnType<typeof preview>>;
 export async function makeDraft(db:Connection,user:string,book:string,id:string,type:string,raw:unknown,importRow?:string,linkedId?:string,mirror=false){
  // Resolve the first loan section under the book lock, in the draft transaction.
- if(type==="loan.give"&&raw&&typeof raw==="object"&&"loansSection" in raw&&raw.loansSection==="auto"){
+ if((type==="loan.give"||type==="setup.opening_loan")&&raw&&typeof raw==="object"&&"loansSection" in raw&&raw.loansSection==="auto"){
   await db.query("select app.lock_book($1)",[book]);
   const sections=await db.query("select id from app.sections where book_id=$1 and type='loans' and archived_at is null and currency=(select currency from app.books where id=$1)",[book]);
   if(sections.rows.length>1)throw new HttpError(409,"REFRESH_AND_SELECT_A_LOAN_SECTION");
@@ -234,6 +260,7 @@ export async function confirm(db:Connection,user:string,book:string,id:string,ha
  if(c.status==="draft" && c.actor_id!==user)throw new HttpError(403,"ONLY_AUTHOR_CONFIRMS");
  if(c.preview_hash!==hash)throw new HttpError(409,"PREVIEW_CHANGED");
  if(c.status==="posted")return {id,status:c.status,result:c.result};
+ if(c.type==="position.start"&&c.status==="needs_approval")return (await import("./position")).activatePosition(db,book,id,c.preview);
  if(c.type.startsWith("deal.")&&c.source_key?.startsWith("reviewed:")&&!(await db.query("select app.mirror_offer_active($1,$2) ok",[book,c.source_key.slice(9)])).rows[0].ok)throw new HttpError(409,"COPY_NO_LONGER_ACTIVE");
  if(!["draft","needs_approval"].includes(c.status))throw new HttpError(409,"COMMAND_CLOSED");
  const v=await preview(db,book,id,c.type,c.payload);

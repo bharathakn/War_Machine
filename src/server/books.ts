@@ -35,6 +35,7 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
  if(!get && !b.writable)throw new HttpError(403,"READ_ONLY");
  if(!get) await db.query("select app.lock_book($1)",[book]);
  const rows=async(sql:string,args:unknown[]=[book])=>(await db.query(sql,args)).rows;
+ if(action==="position"&&(get||method==="POST"))return (await import("./position")).positionRequest(db,book,user,get,body);
  if(method==="POST"&&path.length===3&&path[0]==="splits"&&path[2]==="choice"){
   const {withdrawMinor}=z.strictObject({withdrawMinor:z.string().regex(/^(0|[1-9]\d{0,15})$/)}).parse(body);
   const split=id.parse(path[1]);
@@ -105,7 +106,14 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
   // Include names for held cash in reviews without offering system reserves in input fields.
   const cashPurposes=await rows("select id,name,kind as type from app.purposes where book_id=$1 and archived_at is null");
   const names={...categoryNames,...Object.fromEntries((await rows("select category,name from app.category_names where book_id=$1")).map(r=>[r.category,r.name]))};
-  return {book:b,categoryNames:names,cashPurposes,pendingInvitations,deletedRecords:b.writable?await deletedRecords(db,book):[],performance,headings:(await rows("select id,name from app.headings where book_id=$1 and archived_at is null order by sort_order,name,id")).map(h=>{
+  const [opening]=await rows(`select exists(select from app.commands where book_id=$1 and type='position.start' and status='posted') as "hasPosition",
+   not exists(select from app.entries where book_id=$1) and not exists(select from app.valuations where book_id=$1) as "canStart"`);
+  if(opening.hasPosition){
+   const capital=await rows(`select r->>'member' as member from app.commands c cross join lateral jsonb_array_elements(c.payload#>'{position,rows}') r
+    where c.book_id=$1 and c.type='position.start' and c.status='posted' and r->>'kind'='capital'`);
+   for(const m of members)if(capital.some(r=>r.member===m.id))m.joined_on=b.start_date;
+  }
+  return {...opening,book:b,categoryNames:names,cashPurposes,pendingInvitations,deletedRecords:b.writable?await deletedRecords(db,book):[],performance,headings:(await rows("select id,name from app.headings where book_id=$1 and archived_at is null order by sort_order,name,id")).map(h=>{
    const market=marketId(h.name);
    return market?{...h,market,name:names[market]}:h;
   }),splitChoices:b.kind==="partnership"?await splitChoices(db,book):[],currencies,paymentMethods:await paymentMethods(db),realAccounts,valuations,totals,sections,members,purposes,parties,loans,reports,funders,...await dealOptions(db,book)};
@@ -252,6 +260,7 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
   if(!a)throw new HttpError(404,"NOT_FOUND");
   const [vote]=await rows("select app.cast_vote($1,$2,$3,$4) as status",[path[1],p.previewHash,p.decision,p.note]);
   if(vote.status==="rejected"){
+   await db.query("update app.commands set status='rejected' where id=$1 and book_id=$2 and type='position.start' and status='needs_approval'",[a.command_id,book]);
    await db.query("update app.profit_splits set status='rejected' where book_id=$1 and command_id=$2 and status='proposed'",[book,a.command_id]);
   }
   return vote;
@@ -325,14 +334,14 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
   if(!section)throw new HttpError(404,"SECTION_UNAVAILABLE");return section;
  }
  if(action==="sections"){
-  const p=z.strictObject({name,type:z.enum(["bank","investment","physical","loans","deal","hold","other"]),heading:id.optional(),market:z.enum(["Indian Stock Market","US Stock Market"]).optional(),unit:name.optional(),holder:name.optional(),currency:z.string().regex(/^[A-Z]{3}$/).optional()}).parse(body);
+  const p=z.strictObject({name,type:z.enum(["bank","investment","physical","loans","deal","hold","other","debt"]),heading:id.optional(),market:z.enum(["Indian Stock Market","US Stock Market"]).optional(),unit:name.optional(),holder:name.optional(),currency:z.string().regex(/^[A-Z]{3}$/).optional()}).parse(body);
   await checkHeading(p.heading);
   if(p.market){
    if(p.type!=="investment"||p.heading)throw new HttpError(422,"INVALID_MARKET");
    const [existing]=await rows("select id from app.headings where book_id=$1 and lower(name)=lower($2) and archived_at is null order by id limit 1",[book,p.market]);
    p.heading=existing?.id??(await rows("insert into app.headings(book_id,name) values($1,$2) returning id",[book,p.market]))[0].id;
   }
-  if(p.currency&&p.currency!==b.currency&&["loans","deal"].includes(p.type))throw new HttpError(422,"SECTION_REQUIRES_BOOK_CURRENCY");
+  if(p.currency&&p.currency!==b.currency&&["loans","deal","debt"].includes(p.type))throw new HttpError(422,"SECTION_REQUIRES_BOOK_CURRENCY");
   if(p.unit&&p.type!=="physical")throw new HttpError(422,"QUANTITY_REQUIRES_PHYSICAL_SECTION");
   return (await rows("insert into app.sections(book_id,name,type,currency,quantity_unit,holder_name,heading_id) values($1,$2,$3,$4,$5,$6,$7) returning id,name,type,currency",[book,p.name,p.type,p.currency??b.currency,p.unit,p.holder,p.heading]))[0];
  }
@@ -365,9 +374,9 @@ export async function bookRequest(db:Connection,user:string,book:string,path:str
  if(action==="checks"){
   const p=z.strictObject({sectionId:id,asOf:date,actualMinor:amount,method:z.enum(["exact","whole_account","covers_portion"]).default("exact")}).parse(body);
   const [s]=await rows("select type,name,real_account_id from app.sections where book_id=$1 and id=$2 and archived_at is null",[book,p.sectionId]);
-  if(!s || !["bank","hold","investment","physical","other"].includes(s.type))throw new HttpError(422,"SECTION_NOT_SUPPORTED");
-  const [v]=await rows("select coalesce((select est_value from app.section_values($1,$2) where section_id=$3),(select sum(balance) from app.balances($1,$2) where section_id=$3 and account in ('cash','on_hold')),0)::text amount",[book,p.asOf,p.sectionId]);
-  let expected=BigInt(v.amount);
+  if(!s || !["bank","hold","investment","physical","other","claim","debt","ipo_carry"].includes(s.type))throw new HttpError(422,"SECTION_NOT_SUPPORTED");
+  const [v]=await rows("select coalesce((select est_value from app.section_values($1,$2) where section_id=$3),(select sum(balance) from app.balances($1,$2) where section_id=$3 and account in ('cash','on_hold','external_debt','opening_claim','opening_ipo')),0)::text amount",[book,p.asOf,p.sectionId]);
+  let expected=BigInt(v.amount)*(s.type==="debt"?-1n:1n);
   if(p.method!=="exact"){
    const [reg]=await rows("select id,untracked_other_money from app.real_accounts where id=$1 and registered_by=app.current_user_id()",[s.real_account_id]);
    if(!reg||s.type!=="bank"||p.method==="whole_account"&&reg.untracked_other_money)throw new HttpError(422,"REGISTERED_ACCOUNT_REQUIRED");

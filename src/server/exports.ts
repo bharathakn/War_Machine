@@ -6,6 +6,7 @@ import type {Connection} from "./db";
 import {financialReport} from "./reports";
 import {HttpError} from "./http";
 const queries={
+ StartingPosition:`select c.payload#>>'{position,date}' as start_date,r->>'kind' as item,r->>'name' as name,r->>'holder' as holder,r->>'amount' as amount,coalesce(r->>'currency',b.currency) as currency,r->>'rate' as exchange_rate,r->>'cost' as original_cost_in_book_currency,r->>'retained' as retained,r->>'withdrawn' as withdrawn,r->>'original' as original_date,r->>'due' as due_date,r->>'interest' as interest_rate,r->>'basis' as interest_basis,r->>'quantity' as quantity,r->>'unit' as unit,r->>'estimated' as estimated,r->>'note' as note from app.commands c join app.books b on b.id=c.book_id cross join lateral jsonb_array_elements(c.payload#>'{position,rows}') r where c.book_id=$1 and c.type='position.start' and c.status='posted'`,
  Summary:"select * from app.book_totals($1)",
  Members:"select p.full_name,m.contributed,m.withdrawn,m.allocated,m.paid_out,m.capital,m.owed_to_member from app.book_people($1) p left join app.member_capital($1) m on m.member_id=p.member_id order by p.joined_at",
  Headings:"select id,name,sort_order,archived_at from app.headings where book_id=$1 order by sort_order,name,id",

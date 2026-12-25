@@ -3,7 +3,7 @@ import type {Connection} from "./db";
 export async function holdings(db:Connection,book:string){
  return (await db.query(`with movements as (
    select l.section_id,e.id,e.kind,sum(l.amount_minor) n
-   from app.entry_lines l join app.entries e on e.id=l.entry_id where l.book_id=$1 and l.account in ('cash','on_hold')
+   from app.entry_lines l join app.entries e on e.id=l.entry_id where l.book_id=$1 and l.account in ('cash','on_hold','external_debt','opening_ipo','opening_claim')
    and e.reverses_entry_id is null and not exists(select 1 from app.entries r where r.reverses_entry_id=e.id)
    group by l.section_id,e.id,e.kind
  ), cash as (
@@ -35,8 +35,8 @@ export async function holdings(db:Connection,book:string){
  statement.native_minor statement_native,trim_scale(statement.fx_rate)::text statement_rate,
  (select trim_scale(sum(l.quantity))::text from app.entry_lines l where l.section_id=s.id) quantity,
  v.cost,v.est_value,v.valued_on::text valued,coalesce(v.est_value,cash.balance,loan.outstanding,deal.blocked,0)::text amount_minor,
- case when v.section_id is not null then v.deposited when s.type in ('bank','hold') then coalesce(cash.incoming,0) when s.type='loans' then coalesce(loan.lent,0) else coalesce(df.sent,0) end deposited,
- case when v.section_id is not null then v.withdrawn when s.type in ('bank','hold') then coalesce(cash.outgoing,0) when s.type='loans' then coalesce(loan.repaid,0) else coalesce(df.received,0) end withdrawn,
+ case when v.section_id is not null then v.deposited when s.type in ('bank','hold','claim','debt','ipo_carry') then coalesce(cash.incoming,0) when s.type='loans' then coalesce(loan.lent,0) else coalesce(df.sent,0) end deposited,
+ case when v.section_id is not null then v.withdrawn when s.type in ('bank','hold','claim','debt','ipo_carry') then coalesce(cash.outgoing,0) when s.type='loans' then coalesce(loan.repaid,0) else coalesce(df.received,0) end withdrawn,
  case when v.section_id is not null then v.est_value+v.withdrawn-v.deposited when s.type='loans' then coalesce(loan.profit,0)
  when s.type='deal' then coalesce(deal.profit,0) when s.type='hold' then coalesce(cash.forfeited,0) end profit,
  v.section_id is not null and (statement.id is null or statement.label='estimated' or exists (

@@ -125,10 +125,10 @@ function Balances({data,rows,go}:{data:BookData;rows:Holding[];go:Navigate}){
     {!accounts.length&&<p className="empty-note">No accounts or investments yet.</p>}
     {accounts.map(r=>{
      const native=(v:string)=>displayMoney(v,r.currency,data.currencies.find(c=>c.code===r.currency)!.decimals);
-     return <a key={r.id} href={accountUrl(book.id,groupFor(r,data),r.id)} className="balance-account">
+     return <a key={r.id} href={["claim","debt","ipo_carry"].includes(r.type)?"/workspace?book="+book.id+"&tab="+(r.type==="ipo_carry"?"deals":"loans"):accountUrl(book.id,groupFor(r,data),r.id)} className="balance-account">
       {r.type==="bank"?<Landmark/>:<Layers/>}
       <span><strong>{r.name}</strong>
-       <small>{[r.type==="physical"?data.categoryNames.commodities:r.type,r.holder_name&&"Held by "+r.holder_name,r.quantity!==null&&r.quantity+" "+(r.quantity_unit??"units"),
+       <small>{[r.type==="physical"?data.categoryNames.commodities:r.type==="ipo_carry"?"Opening IPO":r.type==="claim"?"Receivable":r.type==="debt"?"Borrowing":r.type,r.holder_name&&"Held by "+r.holder_name,r.quantity!==null&&r.quantity+" "+(r.quantity_unit??"units"),
         r.cost!==null&&"Cost "+money(book,r.cost),r.valued&&"Valued "+day(r.valued),r.estimated&&"Estimated"].filter(Boolean).join(" · ")}</small>
        {r.currency!==book.currency&&<>
         {r.native_balance!==null&&<small>Recorded balance {native(r.native_balance)}</small>}
@@ -211,12 +211,12 @@ function PartnerCapital({data,revision}:Pick<Props,"data"|"revision">){
   {members.error&&<p role="alert">{members.error}</p>}
   <div className="overview-pair">{rows.map((m,i)=><article key={m.id}>
    <div className="member-name"><span className={"color"+i%4}>{initials(m.name)}</span>
-    <div><h3>{m.name}</h3>{m.contribution_share!==null&&<small>{m.contribution_share}% of original contributions</small>}</div>
+    <div><h3>{m.name}</h3>{m.contribution_share!==null&&<small>{m.contribution_share}% of {data.hasPosition?"opening and new contributions":"original contributions"}</small>}</div>
     <b>Capital · {money(data.book,m.capital)}</b>
    </div>
    <dl className="position-list">
     <div><dt>Contributions including retained earnings</dt><dd>{money(data.book,BigInt(m.contributed)+BigInt(m.allocated)-BigInt(m.paid_out))}</dd></div>
-    {([["Original contributions","contributed"],["Withdrawn","withdrawn"],["Allocated profit","allocated"],["Paid out","paid_out"],["Reimbursements due","owed"]] as const).map(([label,k])=>
+    {([[data.hasPosition?"Opening capital + new contributions":"Original contributions","contributed"],["Withdrawn","withdrawn"],["Allocated profit","allocated"],["Paid out","paid_out"],["Reimbursements due","owed"]] as const).map(([label,k])=>
     <div key={k}><dt>{label}</dt><dd>{money(data.book,m[k])}</dd></div>)}</dl>
    <Modal label={m.name+" · Capital history"} trigger={<><History size={16}/>View capital history<ChevronRight size={16}/></>}>
     {()=><CapitalHistory data={data} member={m} revision={revision}/>}

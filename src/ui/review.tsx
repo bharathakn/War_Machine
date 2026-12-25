@@ -93,7 +93,9 @@ export function Effects({data,lines,deal,after=[],kind,split}:{
  </div>;
 }
 
+import {PositionReview} from "./position-review";
 export function Review({preview,data}:Props){
+ if(preview.position)return <PositionReview data={data} position={preview.position}/>;
  const fmt=(v:string|bigint)=>money(data.book,v);
  const allocation=data.splitChoices.find(s=>s.split_id===preview.allocation);
  const {deal,details}=preview;
@@ -104,6 +106,8 @@ export function Review({preview,data}:Props){
  const side=(id:string)=>id===deal?.us?data.book.name:data.sides.find(s=>s.id===id)?.name??"Partner";
  return <div className="review">
   <h3>{preview.title}</h3>
+  {details.originalOn&&<p>Originally lent {day(details.originalOn)} · No new bank debit</p>}
+  {details.dueOn&&<p>Due {day(details.dueOn)}</p>}
   {!preview.split&&<p>{round&&round.ipo_name+" · "}{day(details.occurredOn)}</p>}
   {preview.split&&<p>{day(details.fromOn)} – {day(details.occurredOn)} · {details.planBasis==="realised"?"Realised only":"Realised and unrealised"} · {details.splitMethod.replaceAll("_"," ")}{details.percentages&&" ("+details.percentages.split(",").map(v=>Number(v)/10000+"%").join(", ")+")"}</p>}
   {details.custody&&<p>Destination holder · {details.destinationHolder||"Unnamed"}</p>}
@@ -124,10 +128,9 @@ export function Review({preview,data}:Props){
     const paid=BigInt(o.paid??0),due=entitlement-paid;
     return <p key={o.id}><strong>{o.name??side(o.id)}</strong> · profit share {fmt(o.oldShare??"0")} → {fmt(o.share)} · net entitlement {fmt(entitlement)} · net paid to side {fmt(paid)} · {due===0n?"Settled":(due<0n?"to pay ":"to receive ")+fmt(due<0n?-due:due)}</p>;
    })}
-   {preview.locked&&<p>This correction touches a locked profit period.</p>}
   </section>}
   <Effects data={data} lines={preview.effects} kind={preview.kind} deal={deal} after={preview.after} split={preview.split}/>
   {preview.values.map(v=><div className="row" key={v.section_id}><span>{data.sections.find(s=>s.id===v.section_id)?.name} · Current value<NativeDetails line={v} data={data}/></span><b>{v.value_minor===null?"Void":fmt(v.value_minor)}</b></div>)}
-  {preview.approval&&<p className="alert">Member approval is required before posting.</p>}
+  {preview.approval&&<p className="alert">{preview.locked?"This entry affects a locked profit period. ":""}Member approval is required before posting.</p>}
  </div>;
 }

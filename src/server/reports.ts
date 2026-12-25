@@ -113,6 +113,9 @@ export async function financialReport(db:Connection,book:string,params:URLSearch
   ].map(r=>({...r,book:meta.name})));
  }
  if(report==="ipo"||report==="book"){
+  if(!deal)await table("Opening IPO balances",`select s.name,k.label action,e.occurred_on::text as transaction_date,l.amount_minor as change_minor,e.note
+   from app.entry_lines l join app.entries e on e.id=l.entry_id join app.sections s on s.id=l.section_id
+   join app.entry_kinds k on k.code=e.kind where l.book_id=$1 and l.account='opening_ipo' order by e.occurred_on,e.seq`,[book]);
   if(deal&&!(await db.query("select id from app.deals where book_id=$1 and id=$2 and status='active' and archived_at is null",[book,deal])).rowCount)
    throw new HttpError(404,"PARTNERSHIP_UNAVAILABLE");
   await table("IPO summary",ipoScope+`select b.name book,r.partnership,s.name participant,
@@ -131,13 +134,18 @@ export async function financialReport(db:Connection,book:string,params:URLSearch
    sum(coalesce(l.value_delta,l.amount_minor)) change_minor,t.seq reference
    from app.timeline t join app.entry_lines l on l.book_id=t.book_id and l.entry_id=t.id
    join app.sections s on s.id=l.section_id join app.entry_kinds k on k.code=t.kind
-   where t.book_id=$1 and ($2::uuid[] is null or s.id=any($2)) and l.account in ('cash','asset_cost','on_hold')
+   where t.book_id=$1 and ($2::uuid[] is null or s.id=any($2)) and l.account in ('cash','asset_cost','on_hold','external_debt','opening_claim','opening_ipo')
    group by s.id,t.happened_on,k.label,t.seq order by t.happened_on,t.seq`,[book,sections]);
   await table("Statements",`select s.name account,v.as_of::text statement_date,v.value_minor,v.note from app.valuations v
    join app.sections s on s.id=v.section_id where v.book_id=$1 and ($2::uuid[] is null or s.id=any($2))
    and not exists(select 1 from app.valuations n where n.supersedes_id=v.id) order by v.as_of,v.seq`,[book,sections]);
  }
  if(report==="book"||report==="loans"){
+  await table("Borrowings and receivables",`select s.name,s.type,k.label action,e.occurred_on::text as transaction_date,
+    case when s.type='debt' then -l.amount_minor else l.amount_minor end as change_minor,e.note
+    from app.entry_lines l join app.entries e on e.id=l.entry_id join app.sections s on s.id=l.section_id
+    join app.entry_kinds k on k.code=e.kind where l.book_id=$1 and l.account in ('external_debt','opening_claim')
+    order by e.occurred_on,e.seq`,[book]);
   await table("Loan balances",`select p.display_name borrower,s.name account,l.disbursed_on::text disbursed_on,l.status,l.principal_minor,
    coalesce(sum(e.amount_minor) filter(where e.account='loan_receivable'),0) outstanding_minor,
    coalesce(-sum(e.amount_minor) filter(where e.account='interest_income'),0) interest_received_minor,l.id loan_reference

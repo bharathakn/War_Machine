@@ -6,6 +6,7 @@ War Machine currently runs as a private local website. Each partner has a person
 
 | If you want to… | Read |
 |---|---|
+| Start from existing balances or open a separate local trial | [Starting position and reconciliation](STARTING-POSITION.md) |
 | See what each screen does or place a suggestion against the current behaviour | This build record |
 | Run the two-partner review, look up commands and migrations, reproduce tests or understand recovery | [Engineering, local testing and verification](ENGINEERING.md) |
 | See the proposed next feature, the outstanding work, model choices and what you personally need to prepare | [Next build and owner checklist](NEXT-STEPS.md) |
@@ -203,3 +204,7 @@ The app tracks each broker account manually as described in [the product plan](.
 Open **Loans → Add borrower** and follow **Give this borrower a loan** to preselect the new person. For existing borrowers use **Give a loan**. Select the funding account and loan terms. The loan section groups the book’s lending records. Previewing the first loan creates a Loans section if needed. A single section is selected automatically. Choose one if several exist. Select either a percentage basis or a fixed interest basis to see the matching input. Review before confirming. The borrower list shows one row per loan so different agreements and schedules remain separate. Expand a row for the original amount, received interest, overdue amount and payment action. Co-funded loans show the full balance due from the borrower on the Loans page and the partnership-funded share on its category card.
 
 Under **Partner capital**, click a partner’s card for dated contributions, allocations, withdrawals, payouts and reversals with a running balance. Reimbursements are separate from capital.
+
+### Loans that started before the book opened
+
+In **Loans → Give a loan**, enter the actual lending date. Future repayment dates are allowed. If the loan predates the book, choose **Record as opening loan** and check the principal still outstanding at opening. The loan enters the ledger on opening day without a bank debit. Retain the original date for an unchanged schedule. If instalments were already paid, clear the optional original date and supply the remaining terms as of opening instead. Review the opening balance difference against the other opening entries. A locked period requires approval.

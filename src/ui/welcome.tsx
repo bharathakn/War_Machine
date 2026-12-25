@@ -1,4 +1,5 @@
 "use client";
+import {useState} from "react";
 import {Rearrange,useOrder} from "./list-order";
 import {DownloadReport} from "./download-report";
 import {ArrowRight,LockKeyhole,Bell,BookOpen} from "lucide-react";
@@ -30,20 +31,24 @@ type Gallery={
  open:(tab:"home"|"personal"|"me"|"notifications"|"holdings"|"timeline",book?:string)=>void;
 };
 export function CreatePartnership({zone,created}:{zone:string;created:(id:string)=>void}){
+ const [continuing,setContinuing]=useState(false);
  return <SubmitForm button="Create partnership" submit={async fields=>{
-  const result=await api<{id:string}>("books",{...fields,startDate:fields.startDate||undefined,
-   bank:fields.bank.trim()||undefined,lending:fields.lending==="on"});
+  const {existing,...options}=fields;
+  const result=await api<{id:string}>("books",{...options,startDate:fields.startDate||undefined,
+   bank:fields.bank?.trim()||undefined,lending:fields.lending==="on"});
+  if(existing==="on"){location.assign("/workspace?tab=position&book="+result.id);return;}
   created(result.id);
  }}>
   <label>Partnership name<input name="name" required maxLength={80}/></label>
   <label>Book currency<select name="currency">{["INR","USD","EUR","GBP","AED","SGD","CAD","AUD","JPY"].map(c=><option key={c}>{c}</option>)}</select></label>
   <label>Time zone<input name="timeZone" defaultValue={zone} required/></label>
-  <details><summary>Set up the ledger now (optional)</summary>
+  <label className="check"><input type="checkbox" name="existing" checked={continuing} onChange={e=>setContinuing(e.target.checked)}/>Bring in balances from an existing partnership</label>
+  {continuing?<small>Next, enter your current balances and invite the other partner before recording.</small>:<details><summary>Set up the ledger now (optional)</summary>
    <label>Opening date<DateInput name="startDate"/></label>
    <label>Bank or cash account name<input name="bank" maxLength={80}/></label>
    <label className="check"><input type="checkbox" name="lending"/>Create a loans section</label>
    <small>You can also do this in Setup. Record opening balances separately.</small>
-  </details>
+  </details>}
  </SubmitForm>;
 }
 export function Welcome({account}:{account?:Gallery}){

@@ -3,6 +3,9 @@
 const accounts:Record<string,[string,1|-1]>={
  cash:["Bank or cash balance",1],
  asset_cost:["Investment at cost",1],
+ external_debt:["Borrowed principal outstanding",-1],
+ opening_claim:["Amount still receivable",1],
+ opening_ipo:["Opening IPO balance",1],
  on_hold:["Money on hold",1],
  ipo_blocked:["Money blocked for the IPO",1],
  ipo_shares:["Cost of unsold IPO shares",1],

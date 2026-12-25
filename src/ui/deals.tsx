@@ -1,4 +1,5 @@
 "use client";
+import {Obligations} from "./starting-position";
 import {EditCategory} from "./category-name";
 import {Rearrange} from "./list-order";
 import {DownloadReport} from "./download-report";
@@ -146,7 +147,7 @@ export function Deals({data,home,ipo,revision,done}:Props&{home:HomeData;ipo?:st
  const crumbs:[string,string?][]=[[book.name,"/workspace?book="+book.id+"&tab="+(book.kind==="personal"?"personal":"home")],[data.categoryNames.ipo,ipo?base:undefined]];
  if(ipo)crumbs.push([title]);
  const head=<Crumbs items={crumbs}/>;
- if(!ipo)return <>{head}<IpoDashboard data={data} home={home} done={done} base={base}/></>;
+ if(!ipo)return <>{head}<IpoDashboard data={data} home={home} done={done} base={base}/><Obligations data={data} done={done} revision={revision} ipo/></>;
  if(ipo==="copies")return <>{head}<h1>{title}</h1><Linked data={data} home={home} done={done} revision={revision}/></>;
  if(shared)return <>{head}<h1>{title}</h1><SharedDeals deals={[shared]}/></>;
  if(!deal)return <>{head}<h1>{title}</h1><a href={base}>Back to {data.categoryNames.ipo}</a></>;

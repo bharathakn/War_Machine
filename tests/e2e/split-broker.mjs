@@ -72,6 +72,8 @@ export async function verifySplitBroker({A,B,ok,day,origin}){
   await field("borrower").selectOption({index:1});
   await field("member").selectOption(member);
   await field("amountMinor").fill("100");
+  const relativeDate=days=>new Date(Date.parse(day)+days*86400000).toISOString().slice(0,10);
+  await field("dueOn").fill(relativeDate(8));
   for(const [k,v] of Object.entries({basis:"none",style:"free_form",agreement:"no"}))await field(k).selectOption(v);
   await button("Preview entry").click();
   await button("Confirm entry").click();
@@ -80,7 +82,25 @@ export async function verifySplitBroker({A,B,ok,day,origin}){
   await record("money.income",{bank,amountMinor:"110000",note:"Sample income"});
   await page.goto(root);
   await page.locator(".profit-history + .book-export").waitFor();
-  await button("Profit splitting").click();
+  const splitButton=button("Profit splitting");
+  await page.locator(".partner-capital article").first().waitFor();
+  await page.locator("section").filter({hasText:"Recent activity"}).locator("summary").first().waitFor();
+  await splitButton.evaluate(el=>el.scrollIntoView({block:"center"}));
+  const offset=await splitButton.evaluate(el=>el.getBoundingClientRect().top);
+  assert(await page.evaluate(()=>window.scrollY>500));
+  async function checkReturn(){
+   await splitButton.waitFor();
+   await page.waitForFunction(top=>Math.abs(document.querySelector(".profit-history button").getBoundingClientRect().top-top)<3,offset);
+  }
+  await splitButton.click();
+  await page.getByLabel("Split period").waitFor();
+  assert.equal(await page.evaluate(()=>window.scrollY),0);
+  await page.goBack();
+  await checkReturn();
+  await page.goForward();
+  await page.getByRole("link",{name:"Split checks",exact:true}).click();
+  await checkReturn();
+  await splitButton.click();
   await page.getByLabel("Split period").selectOption("calendar");
   await layout("profit");
   await button("Preview split").click();
@@ -112,6 +132,50 @@ export async function verifySplitBroker({A,B,ok,day,origin}){
   await page.locator(".split-record summary").filter({hasText:"Equal shares"}).click();
   assert.equal(await page.locator(".split-record article").count(),2);
   await layout("split-history");
+  await page.setViewportSize({width:390,height:720});
+  await page.getByRole("link",{name:"Split checks",exact:true}).click();
+  const cash=page.locator(".categories a").filter({hasText:"Cash & Bank"});
+  await cash.waitFor();
+  await page.mouse.wheel(0,-150);
+  await cash.evaluate(el=>el.scrollIntoView({block:"center"}));
+  await page.waitForFunction(()=>window.scrollY>100);
+  const cashOffset=await cash.evaluate(el=>el.getBoundingClientRect().top);
+  await cash.click();
+  await page.getByRole("link",{name:/Local bank/}).waitFor();
+  await page.getByRole("link",{name:"Split checks",exact:true}).click();
+  await cash.waitFor();
+  await page.waitForFunction(top=>Math.abs(document.querySelector(".categories a[href*='category=cash']").getBoundingClientRect().top-top)<3,cashOffset);
+  // A pre-book loan must use an opening balance, even with a future due date.
+  await page.goto(root+"&tab=give");
+  const original=relativeDate(-2),due=relativeDate(28);
+  await field("occurredOn").fill(original);
+  await field("bank").selectOption(bank);
+  await field("borrower").selectOption({index:1});
+  await field("member").selectOption(member);
+  await field("amountMinor").fill("5000");
+  await field("basis").selectOption("percent_month");
+  await field("style").selectOption("monthly_interest");
+  await field("agreement").selectOption("no");
+  await field("ratePpm").fill("15");
+  await field("months").fill("1");
+  await field("dueOn").fill(due);
+  assert(await button("Preview entry").isDisabled());
+  await button("Record as opening loan").click();
+  assert.equal(await field("bank").count(),0);
+  assert.equal(await field("originalOn").inputValue(),original.split("-").reverse().join("/"));
+  await field("verification").selectOption("verified");
+  await button("Preview entry").click();
+  await page.getByText(/This entry affects a locked profit period/).waitFor();
+  await button("Confirm entry").click();
+  await page.getByText("Sent for approval.",{exact:true}).waitFor();
+  const opening=(await ok(B.context,base+"/approvals")).find(r=>r.action==="locked_change");
+  assert.equal(opening.preview.details.dueOn,due);
+  assert.equal(opening.preview.details.occurredOn,day);
+  await ok(B.context,base+"/approvals/"+opening.id+"/vote","POST",{decision:"approved",previewHash:opening.payload_hash});
+  await ok(B.context,base+"/commands/"+opening.command_id+"/confirm","POST",{previewHash:opening.payload_hash});
+  const updated=await get();
+  assert.equal(updated.totals.free_cash,after.totals.free_cash);
+  assert.equal(updated.loans.find(l=>l.disbursed_on===original).outstanding,"500000");
   console.log("Multi-currency broker, fees, first loan and approved capital split passed");
  }catch(error){console.error((await page.locator("main").innerText()).slice(0,1200));throw error;}
  finally{await page.close();}

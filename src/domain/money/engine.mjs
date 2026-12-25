@@ -222,7 +222,9 @@ export function replayUnits({ members, classes, entries, values, to, checkpoint 
     const inWindow = !checkpoint || x.on > checkpoint.to || x.late;
     const flows = x.e.lines.filter(l => ['capital_contribution', 'capital_withdrawal', 'capital_payout'].includes(l.account));
     if (inWindow && flows.length) {
-      const U = sum([...units.values()]), N = pool();
+      // All members of a starting snapshot enter simultaneously, before
+      // individual bank and asset postings have populated the pool.
+      const U = x.e.opening ? 0n : sum([...units.values()]), N = pool();
       if (U > 0n && N <= 0n) throw new Error('UNITS_UNAVAILABLE');
       for (const l of flows) {
         const du = U === 0n ? -l.amount * SCALE : roundDiv(-l.amount * U, N);
