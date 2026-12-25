@@ -1,5 +1,7 @@
 # War Machine · Local build handoff
 
+> This is a historical handoff. Use the [current handbook](../handbook/README.md) for the Codex website and ongoing updates.
+
 **19 December 2026 · For the two partners and the next developer**
 
 War Machine currently runs as a private local website. Each partner has a personal ledger and can belong to the same partnership book. You can enter opening balances, record activity, vote on changes, track loans and IPOs, split profit, check a statement and export the books. The local demo uses two fictional people and starts with an empty partnership ledger. Your own opening figures and sign-off are still ahead.

@@ -1,8 +1,10 @@
 # War Machine
 
+**[Start with the current handbook](docs/handbook/README.md)** for owner guides, [a practice ledger](docs/handbook/practice.md), [engineering references](docs/handbook/engineering.md) and [documentation maintenance](docs/handbook/maintenance.md). Check the [local database version warning](docs/handbook/operations.md) before using an existing installation.
+
 War Machine keeps a personal ledger for each person and a shared partnership book. In the two-person configuration, registration accepts only the two email addresses you configure. Each person verifies their own address. The partnership administrator must still invite the other person to the shared book.
 
-The [local build handoff](docs/handoff/README.md) records what works in the local website. It includes a [two-partner walkthrough and verification record](docs/handoff/ENGINEERING.md) and the [proposed next build and owner checklist](docs/handoff/NEXT-STEPS.md).
+The [earlier local handoff](docs/handoff/README.md) preserves the original walkthroughs and verification notes. The [change history](docs/handbook/changes.md) explains the current Codex scope.
 
 ## Run privately on your computer
 

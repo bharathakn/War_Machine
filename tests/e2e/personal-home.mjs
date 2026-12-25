@@ -77,7 +77,10 @@ export async function verifyPersonalHome({A,B,C,ok,response,day,origin}){
  const tasks=A.page.locator("section").filter({has:A.page.getByRole("heading",{name:"Needs my attention"})}).last();
  await tasks.locator(".row").filter({hasText:"Yen partnership"}).getByRole("button",{name:"Saved drafts (1)"}).click();
  assert.equal(await A.page.getByLabel("Current book").inputValue(),id);
- await A.page.getByText("Other income · "+day,{exact:true}).click();
+ const draftDate=new Date(day+"T00:00:00Z").toLocaleDateString("en-GB",{
+  day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"
+ });
+ await A.page.getByText("Other income · "+draftDate,{exact:true}).click();
  await A.page.getByRole("button",{name:"Confirm saved draft"}).click();
  await A.page.getByText("Entry posted.",{exact:true}).first().waitFor();
  assert.equal((await ok(A.context,base+"/my-drafts")).length,0);
